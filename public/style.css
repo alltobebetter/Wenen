@@ -931,53 +931,56 @@ html.modal-open body {
 .panel-actions {
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
-/* 文件操作：真正的按钮——静止安静，悬停时浮起并投两层柔和扩散阴影；内边距 20px，图标与箭头离边缘有呼吸位 */
+/* 文件操作行：与设置区一致的扁平列表行，不套盒子、不浮起、不投影；
+   悬停高亮内缩（四边留位、圆角），图标与箭头离高亮边缘也有间距 */
 .action-btn {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 16px;
   width: 100%;
   min-height: 68px;
   padding: 18px 20px;
-  border: 1px solid var(--hairline);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--ink) 2.5%, transparent);
-  box-shadow: 0 1px 2px rgba(52, 42, 20, 0.04);
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  background: transparent;
   text-align: left;
+  transition: border-color 0.3s ease;
+}
+
+.action-btn:last-child {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.action-btn::before {
+  content: "";
+  position: absolute;
+  inset: 5px 8px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  opacity: 0;
   transition:
-    color 0.18s var(--ease-out),
-    background-color 0.2s var(--ease-out),
-    border-color 0.2s var(--ease-out),
-    box-shadow 0.25s var(--ease-out),
-    transform 0.18s var(--ease-out);
+    opacity 0.16s ease,
+    background-color 0.16s ease;
+  pointer-events: none;
+}
+
+.action-btn > * {
+  position: relative;
+  z-index: 1;
 }
 
 @media (hover: hover) {
-  .action-btn:hover {
-    background: var(--surface);
-    border-color: var(--hairline-strong);
-    box-shadow:
-      0 1px 2px rgba(52, 42, 20, 0.05),
-      0 12px 32px rgba(52, 42, 20, 0.1);
-    transform: translateY(-1px);
-  }
-
-  body[data-theme="night"] .action-btn:hover {
-    box-shadow:
-      0 1px 2px rgba(0, 0, 0, 0.25),
-      0 12px 32px rgba(0, 0, 0, 0.45);
+  .action-btn:hover::before {
+    opacity: 1;
   }
 }
 
-.action-btn:active {
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
-  box-shadow:
-    0 1px 2px rgba(52, 42, 20, 0.04),
-    0 4px 12px rgba(52, 42, 20, 0.07);
-  transform: translateY(0) scale(0.99);
+.action-btn:active::before {
+  opacity: 1;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
 .action-icon {
@@ -1039,16 +1042,13 @@ html.modal-open body {
   color: var(--danger);
 }
 
-.action-btn.danger:hover {
-  box-shadow:
-    0 1px 2px color-mix(in srgb, var(--danger) 12%, transparent),
-    0 12px 32px color-mix(in srgb, var(--danger) 20%, transparent);
+.action-btn.danger:hover::before {
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
-.action-btn.danger.is-confirming {
-  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
-  background: color-mix(in srgb, var(--danger) 7%, transparent);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--danger) 16%, transparent);
+.action-btn.danger.is-confirming::before {
+  opacity: 1;
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
 }
 
 .action-btn.danger.is-confirming .action-title,
