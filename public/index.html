@@ -316,15 +316,17 @@
                   </div>
                 </div>
                 <div class="tool-row">
-                  <input
-                    id="findInput"
-                    class="tool-input"
-                    type="text"
-                    placeholder="输入要查找的文字"
-                    autocomplete="off"
-                    spellcheck="false"
-                    aria-label="查找内容"
-                  />
+                  <span class="tool-input-wrap">
+                    <input
+                      id="findInput"
+                      class="tool-input"
+                      type="text"
+                      placeholder="输入要查找的文字"
+                      autocomplete="off"
+                      spellcheck="false"
+                      aria-label="查找内容"
+                    />
+                  </span>
                   <button class="tool-step" id="findPrev" type="button" aria-label="上一个匹配" title="上一个（Shift+Enter）">↑</button>
                   <button class="tool-step" id="findNext" type="button" aria-label="下一个匹配" title="下一个（Enter）">↓</button>
                   <span class="tool-count" id="findCount" aria-live="polite">0 / 0</span>
@@ -339,30 +341,34 @@
                   </div>
                 </div>
                 <div class="tool-row">
-                  <input
-                    id="regexFind"
-                    class="tool-input tool-code"
-                    type="text"
-                    placeholder="正则表达式，如：\\s+$"
-                    autocomplete="off"
-                    spellcheck="false"
-                    aria-label="正则表达式"
-                  />
-                  <input
-                    id="regexReplace"
-                    class="tool-input"
-                    type="text"
-                    placeholder="替换为"
-                    autocomplete="off"
-                    spellcheck="false"
-                    aria-label="替换为"
-                  />
+                  <span class="tool-input-wrap">
+                    <input
+                      id="regexFind"
+                      class="tool-input tool-code"
+                      type="text"
+                      placeholder="正则表达式，如：\\s+$"
+                      autocomplete="off"
+                      spellcheck="false"
+                      aria-label="正则表达式"
+                    />
+                  </span>
+                  <span class="tool-input-wrap">
+                    <input
+                      id="regexReplace"
+                      class="tool-input"
+                      type="text"
+                      placeholder="替换为"
+                      autocomplete="off"
+                      spellcheck="false"
+                      aria-label="替换为"
+                    />
+                  </span>
                 </div>
                 <div class="tool-row tool-row-end">
-                  <label class="tool-check">
-                    <input id="regexIgnoreCase" type="checkbox" checked />
+                  <button class="tool-switch is-on" id="regexIgnoreCase" type="button" role="switch" aria-checked="true" aria-label="忽略大小写">
                     <span>忽略大小写</span>
-                  </label>
+                    <span class="tool-switch-track" aria-hidden="true"><span class="tool-switch-knob"></span></span>
+                  </button>
                   <button class="tool-run" id="regexRun" type="button">全部替换</button>
                 </div>
               </div>

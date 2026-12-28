@@ -89,6 +89,8 @@ function saveSettings() {
 
 function applySettings() {
   paper.dataset.font = settings.font;
+  // 全局字体：正文与整个界面（设置 / HUD / 查找条）使用同一字体
+  document.body.dataset.font = settings.font;
   paper.dataset.focus = settings.focus;
   paper.dataset.typewriter = settings.typewriter;
   document.body.dataset.theme = settings.theme;
@@ -1032,7 +1034,10 @@ segGroups.forEach((group) => {
   segThumbs.set(group, thumb);
 });
 
+let segAnimUntil = 0;
+
 function updateSegThumbs(animate = false) {
+  if (animate) segAnimUntil = performance.now() + 400;
   segGroups.forEach((group) => {
     const thumb = segThumbs.get(group);
     if (!thumb) return;
@@ -1043,6 +1048,7 @@ function updateSegThumbs(animate = false) {
       return;
     }
     if (!animate) thumb.classList.add("is-instant");
+    else thumb.classList.remove("is-instant");
     thumb.style.width = `${active.offsetWidth}px`;
     thumb.style.height = `${active.offsetHeight}px`;
     thumb.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
@@ -1123,7 +1129,8 @@ function setThemeWithTransition(nextTheme) {
   const transition = document.startViewTransition(commit);
   transition.finished.finally(() => {
     root.classList.remove("theme-switching");
-    updateSegThumbs(false);
+    void root.offsetWidth; // 先让"过渡已恢复"落地，滑块接下来的移动才会带过渡动画
+    updateSegThumbs(true);
   });
 }
 
@@ -1498,7 +1505,7 @@ function runRegexReplace() {
     regexFindInput.focus();
     return;
   }
-  const flags = `g${regexIgnoreCase.checked ? "i" : ""}`;
+  const flags = `g${regexIgnoreCase.getAttribute("aria-checked") === "true" ? "i" : ""}`;
   let regex;
   try {
     regex = new RegExp(pattern, flags);
@@ -1530,6 +1537,13 @@ function runRegexReplace() {
 }
 
 regexRunBtn.addEventListener("click", runRegexReplace);
+
+// 忽略大小写开关：即时切换状态（圆点滑动由 CSS 负责）
+regexIgnoreCase.addEventListener("click", () => {
+  const on = regexIgnoreCase.getAttribute("aria-checked") !== "true";
+  regexIgnoreCase.setAttribute("aria-checked", String(on));
+  regexIgnoreCase.classList.toggle("is-on", on);
+});
 regexFindInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.isComposing) {
     e.preventDefault();
@@ -1766,7 +1780,8 @@ function scheduleCaretReposition() {
   caretLayoutRaf = requestAnimationFrame(() => {
     caretLayoutRaf = 0;
     refreshCaret(false);
-    updateSegThumbs(false);
+    // 分段滑块正在滑动时不要瞬移对齐（字体切换会触发 ResizeObserver 前来"帮忙"，反而把动画掐断）
+    if (performance.now() > segAnimUntil) updateSegThumbs(false);
   });
 }
 

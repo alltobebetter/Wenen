@@ -33,6 +33,11 @@ body[data-theme="night"] {
   color-scheme: dark;
 }
 
+/* 全局字体：body 统一切换，设置面板 / HUD / 查找条等全部跟随（仅正则框等极特殊处保留等宽） */
+body[data-font="wenkai"] {
+  --font-ui: var(--font-wenkai);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -83,10 +88,11 @@ body {
     "Songti SC", "STSong", "SimSun", serif;
   --font-wenkai: "LXGW WenKai", "WenKai", "Kaiti SC", "KaiTi",
     "Noto Serif SC", serif;
+  --font-ui: var(--font-serif);
 
   margin: 0;
   min-height: 100vh;
-  font-family: var(--font-serif);
+  font-family: var(--font-ui);
   color: var(--ink);
   background-color: var(--bg);
   -webkit-font-smoothing: antialiased;
@@ -866,9 +872,9 @@ html.modal-open body {
   pointer-events: none;
   z-index: 0;
   transition:
-    transform 0.24s var(--ease-out),
-    width 0.24s var(--ease-out),
-    height 0.24s var(--ease-out),
+    transform 0.34s var(--ease-out),
+    width 0.34s var(--ease-out),
+    height 0.34s var(--ease-out),
     opacity 0.2s ease,
     background-color 0.3s ease,
     border-color 0.3s ease,
@@ -892,7 +898,7 @@ html.modal-open body {
   color: var(--ink-soft);
   transition:
     background-color 0.18s var(--ease-out),
-    color 0.18s var(--ease-out),
+    color 0.34s var(--ease-out),
     transform 0.16s var(--ease-out);
 }
 
@@ -1083,14 +1089,42 @@ html.modal-open body {
   justify-content: space-between;
 }
 
-/* 下划线式输入：透明底、无外框；聚焦只让底边线变色加粗，不填白、不套光圈 */
-.tool-input {
+/* 下划线式输入：静止一条 1px 墨色发丝线，聚焦时同粗细的强调色线自中心扫入（1px，不加粗、不填白、不套光圈） */
+.tool-input-wrap {
+  position: relative;
   flex: 1 1 0;
+  min-width: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  transition: border-color 0.2s var(--ease-out);
+}
+
+.tool-input-wrap:hover {
+  border-bottom-color: color-mix(in srgb, var(--ink) 42%, transparent);
+}
+
+.tool-input-wrap::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: 50% 50%;
+  transition: transform 0.26s var(--ease-out);
+}
+
+.tool-input-wrap:focus-within::after {
+  transform: scaleX(1);
+}
+
+.tool-input {
+  width: 100%;
   min-width: 0;
   height: 40px;
   padding: 0 2px;
   border: 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
   border-radius: 0;
   background: transparent;
   font: inherit;
@@ -1098,9 +1132,7 @@ html.modal-open body {
   color: var(--ink);
   outline: none;
   appearance: none;
-  transition:
-    border-color 0.2s var(--ease-out),
-    box-shadow 0.2s var(--ease-out);
+  caret-color: var(--accent);
 }
 
 .tool-input::placeholder {
@@ -1108,16 +1140,10 @@ html.modal-open body {
   font-style: italic;
 }
 
-.tool-input:hover {
-  border-bottom-color: color-mix(in srgb, var(--ink) 42%, transparent);
-}
-
 .tool-input:focus,
 .tool-input:focus-visible {
   outline: none;
-  border-bottom-color: var(--accent);
   background: transparent;
-  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 .tool-code {
@@ -1188,79 +1214,64 @@ html.modal-open body {
   transform: scale(0.95);
 }
 
-.tool-check {
+/* 开关（替代复选框）：即时生效的二元设置，圆点沿轨道滑过去 */
+.tool-switch {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  /* 扩大点击区域，整块文字都可点 */
-  min-height: 34px;
-  padding: 4px 6px 4px 2px;
+  gap: 10px;
+  min-height: 36px;
+  padding: 4px 8px 4px 2px;
+  border-radius: 999px;
   font-size: 12px;
   color: var(--ink-soft);
-  cursor: pointer;
   user-select: none;
   transition: color 0.18s ease;
 }
 
-.tool-check:hover {
+.tool-switch:hover {
   color: var(--ink);
 }
 
-/* 自定义勾选框：19px 软角方框，勾选时淡入对勾；取景框环仅键盘聚焦时出现 */
-.tool-check input {
-  appearance: none;
-  -webkit-appearance: none;
+.tool-switch-track {
   flex: none;
-  width: 19px;
-  height: 19px;
-  margin: 0;
-  display: grid;
-  place-content: center;
-  border: 1.5px solid color-mix(in srgb, var(--ink) 32%, transparent);
-  border-radius: 6px;
+  position: relative;
+  width: 36px;
+  height: 21px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent);
   background: transparent;
-  cursor: pointer;
   transition:
-    background-color 0.18s var(--ease-out),
-    border-color 0.18s var(--ease-out),
-    transform 0.14s var(--ease-out);
+    background-color 0.22s var(--ease-out),
+    border-color 0.22s var(--ease-out),
+    transform 0.16s var(--ease-out);
 }
 
-.tool-check input::before {
-  content: "";
-  width: 11px;
-  height: 11px;
-  background: var(--bg);
-  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
-  transform: scale(0.4);
-  opacity: 0;
+.tool-switch-knob {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--ink-soft);
+  transform: translateY(-50%);
   transition:
-    transform 0.18s var(--ease-out),
-    opacity 0.15s ease;
+    transform 0.24s var(--ease-out),
+    background-color 0.22s var(--ease-out);
 }
 
-.tool-check input:hover {
-  border-color: color-mix(in srgb, var(--ink) 55%, transparent);
-}
-
-.tool-check input:active {
-  transform: scale(0.9);
-}
-
-.tool-check input:checked {
+.tool-switch.is-on .tool-switch-track {
   background: var(--accent);
   border-color: var(--accent);
 }
 
-.tool-check input:checked::before {
-  transform: scale(1);
-  opacity: 1;
+.tool-switch.is-on .tool-switch-knob {
+  background: var(--bg);
+  transform: translateY(-50%) translateX(15px);
 }
 
-.tool-check input:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+.tool-switch:active .tool-switch-track {
+  transform: scale(0.94);
 }
 
 .tool-status {
@@ -1524,7 +1535,7 @@ html.theme-switching *::after {
     flex-wrap: wrap;
   }
 
-  .tool-row .tool-input {
+  .tool-row .tool-input-wrap {
     flex-basis: 100%;
   }
 }
