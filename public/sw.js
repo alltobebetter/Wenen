@@ -1,12 +1,13 @@
-/* 纸上 Wenen 离线缓存（v2）：网络优先，断网才回退缓存——
+/* 纸上 Wenen 离线缓存（v3）：网络优先，断网才回退缓存——
    未版本化的 app.js/style.css 若用 cache-first 会永远端旧版（经典 stale bug），
    故同源请求一律先走网络并顺手更新缓存，离线时才用缓存兜底 */
-const CACHE = "wenen-v2";
+const CACHE = "wenen-v3";
 const SHELL = [
   "/",
   "/index.html",
   "/style.css",
   "/app.js",
+  "/i18n.js",
   "/manifest.webmanifest",
   "/icons/icon.svg",
   "/fonts/newsreader-latin.woff2",

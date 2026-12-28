@@ -1,3 +1,5 @@
+import { t, setLocale, applyLocale, inferLocale, formatNumber, getSeedParagraphs, formatHistoryMeta, HTML_LANG } from "./i18n.js";
+
 const DOC_KEY = "wenen-doc-v1";
 const SETTINGS_KEY = "wenen-settings-v1";
 
@@ -29,12 +31,14 @@ const BLOCK_TAGS = new Set([
   "H1", "H2", "H3", "H4", "H5", "H6",
 ]);
 
-const SEED_TITLE = "一页纸";
-const SEED_PARAGRAPHS = [
-  "这里只有一页纸。",
-  "写下今天的想法，或者一段长久以来的心事。文字会自动保存，不必去找保存按钮，也不用担心错过任何一瞬间——就像在纸上写字一样，把注意力留给文字本身。",
-  "愿这页纸安静、柔软，陪你写完想写的一切。",
-];
+// 首次打开（localStorage 里还没有文档）时的示例页：按当前界面语言出厂，
+// 只在 loadDocument 走种子分支时取词；已保存的文档是用户内容，不随语言切换
+function seedTitleText() {
+  return t("seedTitle");
+}
+function seedParagraphsList() {
+  return getSeedParagraphs();
+}
 
 const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 let reducedMotion = motionQuery.matches;
@@ -54,11 +58,19 @@ const DEFAULT_SETTINGS = {
   typewriter: "on",
   caret: "soft",
   goal: 0,
+  lang: "zh",
 };
 const FONT_VALUES = new Set(["serif", "wenkai"]);
 const THEME_VALUES = new Set(["light", "night"]);
 const TOGGLE_VALUES = new Set(["on", "off"]);
 const CARET_VALUES = new Set(["soft", "classic", "solid"]);
+const LANG_VALUES = new Set(["zh", "en", "tw"]);
+
+// 无存档 / 存档里语言非法或缺失时的缺省语言：按浏览器语言推断（en 开头→en，
+// zh-TW/zh-HK 开头→tw，其余→zh），见 i18n.js 的 inferLocale
+function inferredLang() {
+  return inferLocale(typeof navigator !== "undefined" ? navigator.language : "");
+}
 // 旧版本存下的光标样式名（流光 / 柔和 / 利落）迁移到现在的三档
 const LEGACY_CARET = { glow: "soft", smooth: "soft", blink: "classic" };
 const SIZE_MIN = 16;
@@ -67,7 +79,9 @@ const SIZE_MAX = 26;
 // 存储里的值可能来自旧版本、手动修改或损坏的 JSON：逐项校验，不合法的回退到默认值
 function normalizeSettings(raw) {
   const next = { ...DEFAULT_SETTINGS };
+  next.lang = inferredLang();
   if (!raw || typeof raw !== "object") return next;
+  if (LANG_VALUES.has(raw.lang)) next.lang = raw.lang;
   if (FONT_VALUES.has(raw.font)) next.font = raw.font;
   if (THEME_VALUES.has(raw.theme)) next.theme = raw.theme;
   if (TOGGLE_VALUES.has(raw.focus)) next.focus = raw.focus;
@@ -89,7 +103,7 @@ let settings = (() => {
   try {
     return normalizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null"));
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return normalizeSettings(null);
   }
 })();
 
@@ -110,7 +124,7 @@ function applySettings() {
   paper.style.setProperty("--fs", `${settings.size}px`);
   sizeValueEl.textContent = String(settings.size);
   if (goalValueEl) {
-    goalValueEl.textContent = settings.goal > 0 ? settings.goal.toLocaleString("zh-CN") : "不设";
+    goalValueEl.textContent = settings.goal > 0 ? formatNumber(settings.goal) : t("goalNone");
     goalDownBtn.disabled = settings.goal <= 0;
     goalUpBtn.disabled = settings.goal >= 10000;
   }
@@ -123,10 +137,25 @@ function applySettings() {
     btn.setAttribute("aria-pressed", String(on));
   });
 
+  // 界面语言：同步 <html lang> 并把静态文案刷到当前语言（面板未打开时分段滑块量不到尺寸，
+  // 打开面板时 updateSegThumbs 会重新对齐）；动态文案在下方一并重绘
+  document.documentElement.lang = HTML_LANG[settings.lang] || "zh-CN";
+  setLocale(settings.lang);
+  applyLocale();
+
   // 光标模式（系统"减少动态效果"时退回原生光标），并按新字体 / 字号重新定位
   paper.dataset.caret = caretMode();
   lastCaretSigKey = null;
   refreshCaret(false);
+
+  // 语言切换后把不走 [data-i18n] 的动态文案刷到当前语言（字数 / 保存状态 /
+  // 工具状态条 / 查找条 / 历史快照 / 「确认清空」按钮）；其余设置变更时重绘一遍也无副作用
+  updateCount();
+  paintSaveState();
+  repaintToolStatus();
+  if (findbarShown) findbarQuery.textContent = t("findQuery", { q: findInput.value });
+  if (confirmingNewPage) newPageBtn.textContent = t("confirmClear");
+  renderHistoryList();
 }
 
 /* ---------- 文档：纯文本段落 ----------
@@ -272,8 +301,7 @@ function loadDocument() {
       renderParagraphs(paragraphs || [""]);
       if (typeof doc.updatedAt === "number" && Number.isFinite(doc.updatedAt)) {
         lastSavedAt = doc.updatedAt;
-        const d = new Date(doc.updatedAt);
-        saveStateEl.textContent = `已保存 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        setSaveState("saved", doc.updatedAt);
       }
       refreshCaret(false);
       refreshFind({ resetIndex: true });
@@ -288,8 +316,8 @@ function loadDocument() {
       /* 静默跳过 */
     }
   }
-  titleInput.value = SEED_TITLE;
-  renderParagraphs(SEED_PARAGRAPHS);
+  titleInput.value = seedTitleText();
+  renderParagraphs(seedParagraphsList());
   saveNow();
   refreshCaret(false);
   refreshFind({ resetIndex: true });
@@ -298,6 +326,22 @@ function loadDocument() {
 /* ---------- 保存（自动，防抖） ---------- */
 
 let saveTimer = null;
+// HUD 保存状态的当前形态：语言切换时按它重绘对应语言的文案（at 为最后一次保存的时间戳）
+let saveUiState = { kind: "saved", at: 0 };
+function setSaveState(kind, at = 0) {
+  saveUiState = { kind, at };
+  paintSaveState();
+}
+function paintSaveState() {
+  const { kind, at } = saveUiState;
+  if (kind === "saving") saveStateEl.textContent = t("saving");
+  else if (kind === "failed") saveStateEl.textContent = t("saveFailed");
+  else if (kind === "blocked") saveStateEl.textContent = t("saveBlocked");
+  else if (at) {
+    const d = new Date(at);
+    saveStateEl.textContent = t("savedAt", { time: `${pad(d.getHours())}:${pad(d.getMinutes())}` });
+  } else saveStateEl.textContent = t("saved");
+}
 let dirty = false; // 有尚未写入 localStorage 的修改
 let lastSavedAt = 0; // 本标签已知的最新文档版本时间戳（跨标签防覆盖用）
 let pendingExternal = false; // 已知有外部新版但本页聚焦/未保存，失焦后补加载
@@ -339,7 +383,7 @@ function saveNow() {
       updateCount();
       return;
     }
-    saveStateEl.textContent = "其他标签有新版本，已暂停覆盖";
+    setSaveState("blocked");
     return;
   }
   const ts = Date.now();
@@ -370,14 +414,13 @@ function saveNow() {
     }
     if (!recovered) {
       // dirty 保持 true：下次保存仍会重试，不假装已存
-      saveStateEl.textContent = "无法保存到本机";
+      setSaveState("failed");
       return;
     }
   }
   lastSavedAt = ts;
   dirty = false;
-  const now = new Date(ts);
-  saveStateEl.textContent = `已保存 ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  setSaveState("saved", ts);
 }
 
 const SCROLL_KEY = "wenen-scroll-v1";
@@ -392,7 +435,7 @@ function saveScrollPos() {
 
 function scheduleSave() {
   dirty = true;
-  saveStateEl.textContent = "保存中…";
+  setSaveState("saving");
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 250);
 }
@@ -407,8 +450,8 @@ function updateCount() {
   }
   const chars = cache.count + titleCount;
   countEl.textContent = settings.goal > 0
-    ? `${chars.toLocaleString("zh-CN")} / ${settings.goal.toLocaleString("zh-CN")} 字`
-    : `${chars.toLocaleString("zh-CN")} 字`;
+    ? t("countWithGoal", { chars: formatNumber(chars), goal: formatNumber(settings.goal) })
+    : t("countPlain", { chars: formatNumber(chars) });
   editor.dataset.empty = String(cache.empty);
 }
 
@@ -1571,7 +1614,7 @@ function safeFileName(raw) {
     .trim()
     .slice(0, 80)
     .replace(/[. ]+$/g, "");
-  if (!base) return "无题";
+  if (!base) return t("untitled");
   // Windows 保留设备名（CON、NUL、COM1…）不能直接当文件名
   if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(base)) base = `_${base}`;
   return base;
@@ -1676,7 +1719,7 @@ function renderHistoryList() {
   const frag = document.createDocumentFragment();
   const head = document.createElement("p");
   head.className = "history-head";
-  head.textContent = "历史快照";
+  head.textContent = t("historyHead");
   frag.appendChild(head);
   list.slice(0, HISTORY_LIMIT).forEach((h, i) => {
     const row = document.createElement("div");
@@ -1685,11 +1728,11 @@ function renderHistoryList() {
     const chars = [...plainText(h.paragraphs).replace(/\s/g, "")].length;
     const meta = document.createElement("span");
     meta.className = "history-meta";
-    meta.textContent = `${pad(d.getMonth() + 1)}月${pad(d.getDate())}日 ${pad(d.getHours())}:${pad(d.getMinutes())} · ${h.title || "无题"}（${chars} 字）`;
+    meta.textContent = formatHistoryMeta(d, h.title || t("untitled"), chars);
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "tool-run";
-    btn.textContent = "恢复";
+    btn.textContent = t("historyRestore");
     btn.dataset.restoreIndex = String(i);
     row.append(meta, btn);
     frag.appendChild(row);
@@ -1738,7 +1781,7 @@ importFile?.addEventListener("change", async () => {
   importFile.value = "";
   if (!file) return;
   if (file.size > 2000000) {
-    setToolStatus("文件过大，请拆分到 2MB 以内再导入", { error: true });
+    setToolStatusKey("importTooLarge", null, { error: true });
     return;
   }
   try {
@@ -1757,14 +1800,14 @@ let confirmTimer = null;
 function resetNewPageConfirm() {
   clearTimeout(confirmTimer);
   confirmingNewPage = false;
-  newPageBtn.textContent = "新建";
+  newPageBtn.textContent = t("newPageBtn");
   newPageBtn.classList.remove("is-confirming");
 }
 
 newPageBtn.addEventListener("click", () => {
   if (!confirmingNewPage) {
     confirmingNewPage = true;
-    newPageBtn.textContent = "确认清空";
+    newPageBtn.textContent = t("confirmClear");
     newPageBtn.classList.add("is-confirming");
     confirmTimer = setTimeout(resetNewPageConfirm, 2800);
     return;
@@ -1810,14 +1853,23 @@ const MAX_FIND_HITS = 400;
 
 /* ---- 工具状态条与撤销 ---- */
 
-function setToolStatus(text, { error = false, undo = false } = {}) {
+// 状态条按词条 + 参数记账（而不是存已翻译好的整句），语言切换时能用 repaintToolStatus 重新取词
+let toolStatusState = null;
+function setToolStatusKey(key, params, { error = false, undo = false } = {}) {
+  toolStatusState = { key, params, error, undo };
   toolStatusEl.hidden = false;
   toolStatusEl.classList.toggle("is-error", error);
-  toolStatusText.textContent = text;
+  toolStatusText.textContent = t(key, params || undefined);
   toolUndoBtn.hidden = !undo;
 }
 
+function repaintToolStatus() {
+  if (!toolStatusState || toolStatusEl.hidden) return;
+  toolStatusText.textContent = t(toolStatusState.key, toolStatusState.params || undefined);
+}
+
 function resetToolStatus() {
+  toolStatusState = null;
   toolStatusEl.hidden = true;
   toolStatusEl.classList.remove("is-error");
   toolStatusText.textContent = "";
@@ -1838,10 +1890,10 @@ function applyToolParagraphs(paragraphs) {
 }
 
 // 三件工具共用的提交尾巴：存撤销快照 → 应用 → 状态提示 → 刷新查找
-function commitToolChange(before, after, message) {
+function commitToolChange(before, after, messageKey, messageParams) {
   toolUndoState = { paragraphs: before, title: titleInput.value };
   applyToolParagraphs(after);
-  setToolStatus(message, { undo: true });
+  setToolStatusKey(messageKey, messageParams, { undo: true });
   refreshFind({ resetIndex: true });
 }
 
@@ -1851,7 +1903,7 @@ toolUndoBtn.addEventListener("click", () => {
   toolUndoState = null;
   titleInput.value = state.title;
   applyToolParagraphs(state.paragraphs);
-  setToolStatus("已撤销，恢复为操作前的内容");
+  setToolStatusKey("undoDone", null);
   refreshFind({ resetIndex: false });
 });
 
@@ -1876,10 +1928,10 @@ function cleanBlankLines() {
 
   // 整篇本来就是空的：没有可清理的内容
   if (removed === 0 || (after.length === 0 && before.length === 1 && before[0] === "")) {
-    setToolStatus("没有需要清理的空行");
+    setToolStatusKey("cleanBlankNone", null);
     return;
   }
-  commitToolChange(before, after, `已清理 ${removed} 个空行`);
+  commitToolChange(before, after, "cleanBlankDone", { n: removed });
 }
 
 cleanBlankBtn.addEventListener("click", cleanBlankLines);
@@ -1898,10 +1950,10 @@ function trimLeadingSpaces() {
     return trimmed;
   });
   if (changed === 0) {
-    setToolStatus("没有需要清除的段首空格");
+    setToolStatusKey("trimLeadNone", null);
     return;
   }
-  commitToolChange(before, after, `已清除 ${changed} 段的段首空格`);
+  commitToolChange(before, after, "trimLeadDone", { n: changed });
 }
 
 trimLeadBtn.addEventListener("click", trimLeadingSpaces);
@@ -1911,7 +1963,7 @@ trimLeadBtn.addEventListener("click", trimLeadingSpaces);
 function runRegexReplace() {
   const pattern = regexFindInput.value;
   if (pattern === "") {
-    setToolStatus("请输入正则表达式", { error: true });
+    setToolStatusKey("regexEmpty", null, { error: true });
     regexFindInput.focus();
     return;
   }
@@ -1920,7 +1972,7 @@ function runRegexReplace() {
   try {
     regex = new RegExp(pattern, flags);
   } catch (err) {
-    setToolStatus(`正则表达式有误：${err.message}`, { error: true });
+    setToolStatusKey("regexInvalid", { message: err.message }, { error: true });
     regexFindInput.focus();
     return;
   }
@@ -1935,10 +1987,10 @@ function runRegexReplace() {
   });
 
   if (total === 0) {
-    setToolStatus("没有匹配到任何内容");
+    setToolStatusKey("regexNoMatch", null);
     return;
   }
-  commitToolChange(before, after, `已替换 ${total} 处`);
+  commitToolChange(before, after, "regexDone", { n: total });
 }
 
 regexRunBtn.addEventListener("click", runRegexReplace);
@@ -2069,7 +2121,7 @@ function renderFindHits() {
 function updateFindCount() {
   const total = findTotal;
   const hasQuery = findInput.value.trim() !== "";
-  const text = !hasQuery ? "0 / 0" : total ? `${findActive + 1} / ${total}` : "无结果";
+  const text = !hasQuery ? "0 / 0" : total ? `${findActive + 1} / ${total}` : t("findNoResults");
   findCountEl.textContent = text;
   if (findbarShown) findbarCount.textContent = total ? `${findActive + 1} / ${total}` : "0 / 0";
 }
@@ -2085,7 +2137,7 @@ function refreshFind({ resetIndex = false } = {}) {
   updateFindCount();
   if (findbarShown) {
     if (!query.trim() || findMatches.length === 0) hideFindbar();
-    else findbarQuery.textContent = `查找「${query}」`;
+    else findbarQuery.textContent = t("findQuery", { q: query });
   }
 }
 
@@ -2135,7 +2187,7 @@ function showFindbarIfNeeded() {
   }
   findbarShown = true;
   findbar.hidden = false;
-  findbarQuery.textContent = `查找「${query}」`;
+  findbarQuery.textContent = t("findQuery", { q: query });
   updateFindCount();
   scrollToFindActive();
 }

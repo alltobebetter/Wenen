@@ -461,7 +461,7 @@ input:focus-visible {
 }
 
 .editor[data-empty="true"]::before {
-  content: "开始写，想什么就写什么";
+  content: attr(data-empty-text);
   position: absolute;
   left: 0;
   top: 0;
