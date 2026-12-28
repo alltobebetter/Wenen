@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>纸上 · Wenen</title>
+    <meta name="description" content="一页暖纸，一个人写字。除此之外，没有工具栏。" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23F7F4ED'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23A85B2A' font-family='serif'%3E%E6%96%87%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="preload" href="/fonts/newsreader-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=LXGW+WenKai&family=Noto+Serif+SC:wght@400;500;600;900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <script>
+      // 尽早应用主题，避免深色模式下首屏闪白（其余设置在 app.js 里同步）
+      try {
+        var savedSettings = JSON.parse(localStorage.getItem("wenen-settings-v1") || "null");
+        if (savedSettings && savedSettings.theme === "night") document.body.dataset.theme = "night";
+      } catch (e) {}
+    </script>
+    <main class="stage">
+      <article
+        class="paper"
+        id="paper"
+        data-font="serif"
+        data-focus="on"
+        data-typewriter="on"
+      >
+        <div class="sheet">
+          <input
+            id="title"
+            class="title"
+            type="text"
+            placeholder="无题"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="标题"
+          />
+
+          <!-- 标题与正文同属一张纸：用一条贯穿内容列的细线分开 -->
+          <div class="rule" aria-hidden="true"></div>
+
+          <div
+            id="editor"
+            class="editor"
+            contenteditable="true"
+            data-empty="true"
+            role="textbox"
+            aria-multiline="true"
+            aria-label="正文"
+            spellcheck="true"
+          ></div>
+
+          <!-- 查找高亮层：按 Range 矩形叠在文字上，不改动正文 DOM -->
+          <div class="find-layer" id="findLayer" aria-hidden="true"></div>
+
+          <!-- 自绘光标（仿 VS Code：先快速到位、再柔和收尾；停顿后呼吸闪烁）；原生光标在正文里被隐藏 -->
+          <div class="caret-layer" id="caretLayer" aria-hidden="true">
+            <div class="caret" id="caret"></div>
+          </div>
+        </div>
+      </article>
+    </main>
+
+    <div class="edge-fade" aria-hidden="true"></div>
+
+    <!-- 唯一的操作面板：平时几乎隐身，需要时才出现 -->
+    <div class="hud" id="hud">
+      <span class="hud-count" id="count">0 字</span>
+      <span class="hud-dot" aria-hidden="true">·</span>
+      <span class="hud-save" id="saveState">已保存</span>
+      <button class="hud-btn" id="panelToggle" aria-expanded="false" aria-controls="panel">
+        设置
+      </button>
+    </div>
+
+    <!-- 查找条：弹窗关闭后留在页面底部，方便对照正文逐个跳转 -->
+    <div class="findbar" id="findbar" role="search" aria-label="查找" hidden>
+      <span class="findbar-query" id="findbarQuery"></span>
+      <span class="findbar-count" id="findbarCount">0 / 0</span>
+      <button class="findbar-btn" id="findbarPrev" type="button" aria-label="上一个匹配" title="上一个">↑</button>
+      <button class="findbar-btn" id="findbarNext" type="button" aria-label="下一个匹配" title="下一个">↓</button>
+      <button class="findbar-btn" id="findbarClose" type="button" aria-label="关闭查找" title="关闭">×</button>
+    </div>
+
+    <!-- 设置与工具弹窗：居中浮层 + 背景遮罩 -->
+    <div class="modal-backdrop" id="modalBackdrop" hidden></div>
+    <section class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle" hidden>
+      <header class="panel-head">
+        <h2 class="panel-title" id="panelTitle">设置与工具</h2>
+        <button class="panel-close" id="panelClose" type="button" aria-label="关闭设置与工具">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </button>
+      </header>
+
+      <div class="panel-body">
+        <div class="row">
+          <span class="row-label">字体</span>
+          <div class="segmented" role="group" aria-label="字体">
+            <button data-set="font" data-value="serif">思源宋体</button>
+            <button data-set="font" data-value="wenkai">霞鹜文楷</button>
+          </div>
+        </div>
+        <div class="row">
+          <span class="row-label">字号</span>
+          <div class="segmented" role="group" aria-label="字号">
+            <button id="sizeDown" aria-label="减小字号">A−</button>
+            <span class="size-value" id="sizeValue">20</span>
+            <button id="sizeUp" aria-label="增大字号">A+</button>
+          </div>
+        </div>
+        <div class="row">
+          <span class="row-label">光标</span>
+          <div class="segmented" role="group" aria-label="光标动效">
+            <button data-set="caret" data-value="soft">柔和</button>
+            <button data-set="caret" data-value="classic">利落</button>
+            <button data-set="caret" data-value="solid">常亮</button>
+          </div>
+        </div>
+        <div class="row">
+          <span class="row-label">主题</span>
+          <div class="segmented" role="group" aria-label="主题">
+            <button data-set="theme" data-value="light">浅色</button>
+            <button data-set="theme" data-value="night">深色</button>
+          </div>
+        </div>
+        <div class="row">
+          <span class="row-label">专注</span>
+          <div class="segmented" role="group" aria-label="专注模式">
+            <button data-set="focus" data-value="on">淡化旁段</button>
+            <button data-set="focus" data-value="off">全部清晰</button>
+          </div>
+        </div>
+        <div class="row">
+          <span class="row-label">滚动</span>
+          <div class="segmented" role="group" aria-label="打字机滚动">
+            <button data-set="typewriter" data-value="on">打字机</button>
+            <button data-set="typewriter" data-value="off">自由滚动</button>
+          </div>
+        </div>
+
+        <div class="panel-actions">
+          <button class="action-btn" id="downloadBtn" type="button">下载文件</button>
+          <button class="action-btn danger" id="newPageBtn" type="button">新建一页</button>
+        </div>
+        <p class="panel-note">文字会自动保存在这台设备上。</p>
+
+        <section class="tools" aria-label="文本工具">
+          <h3 class="section-title">工具</h3>
+
+          <div class="tool">
+            <div class="tool-head">
+              <div>
+                <div class="tool-name">清理空行</div>
+                <p class="tool-desc">删除所有空行，以及只含空格的空白行。</p>
+              </div>
+              <button class="tool-run" id="cleanBlankBtn" type="button">清理</button>
+            </div>
+          </div>
+
+          <div class="tool">
+            <div class="tool-head">
+              <div>
+                <div class="tool-name">清除段首空格</div>
+                <p class="tool-desc">去掉每一段开头的空格与全角缩进，段内文字不受影响。</p>
+              </div>
+              <button class="tool-run" id="trimLeadBtn" type="button">清除</button>
+            </div>
+          </div>
+
+          <div class="tool">
+            <div class="tool-head">
+              <div>
+                <div class="tool-name">查找</div>
+                <p class="tool-desc">在正文中查找，不区分英文大小写。</p>
+              </div>
+            </div>
+            <div class="tool-row">
+              <input
+                id="findInput"
+                class="tool-input"
+                type="text"
+                placeholder="输入要查找的文字"
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="查找内容"
+              />
+              <button class="tool-step" id="findPrev" type="button" aria-label="上一个匹配" title="上一个（Shift+Enter）">↑</button>
+              <button class="tool-step" id="findNext" type="button" aria-label="下一个匹配" title="下一个（Enter）">↓</button>
+              <span class="tool-count" id="findCount" aria-live="polite">0 / 0</span>
+            </div>
+          </div>
+
+          <div class="tool">
+            <div class="tool-head">
+              <div>
+                <div class="tool-name">正则替换</div>
+                <p class="tool-desc">用正则表达式匹配并替换，替换内容里可用 $1、$2 引用分组。</p>
+              </div>
+            </div>
+            <div class="tool-row">
+              <input
+                id="regexFind"
+                class="tool-input tool-code"
+                type="text"
+                placeholder="正则表达式，如：\\s+$"
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="正则表达式"
+              />
+              <input
+                id="regexReplace"
+                class="tool-input"
+                type="text"
+                placeholder="替换为"
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="替换为"
+              />
+            </div>
+            <div class="tool-row tool-row-end">
+              <label class="tool-check">
+                <input id="regexIgnoreCase" type="checkbox" checked />
+                <span>忽略大小写</span>
+              </label>
+              <button class="tool-run" id="regexRun" type="button">全部替换</button>
+            </div>
+          </div>
+
+          <div class="tool-status" id="toolStatus" role="status" hidden>
+            <span id="toolStatusText"></span>
+            <button id="toolUndo" class="tool-undo" type="button" hidden>撤销</button>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

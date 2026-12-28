@@ -1,0 +1,1729 @@
+const DOC_KEY = "wenen-doc-v1";
+const SETTINGS_KEY = "wenen-settings-v1";
+
+const paper = document.getElementById("paper");
+const editor = document.getElementById("editor");
+const titleInput = document.getElementById("title");
+const countEl = document.getElementById("count");
+const saveStateEl = document.getElementById("saveState");
+const panel = document.getElementById("panel");
+const panelToggle = document.getElementById("panelToggle");
+const sizeValueEl = document.getElementById("sizeValue");
+const sizeDownBtn = document.getElementById("sizeDown");
+const sizeUpBtn = document.getElementById("sizeUp");
+const sheetEl = paper.querySelector(".sheet");
+const caretLayer = document.getElementById("caretLayer");
+const caretEl = document.getElementById("caret");
+
+// 标题输入框的光标测量镜像（隐藏，不参与布局）
+const titleMirror = document.createElement("span");
+titleMirror.className = "title-mirror";
+titleMirror.setAttribute("aria-hidden", "true");
+sheetEl.appendChild(titleMirror);
+
+const BLOCK_TAGS = new Set([
+  "P", "DIV", "LI", "BLOCKQUOTE", "PRE", "SECTION", "ARTICLE",
+  "H1", "H2", "H3", "H4", "H5", "H6",
+]);
+
+const SEED_TITLE = "一页纸";
+const SEED_PARAGRAPHS = [
+  "这里只有一页纸。",
+  "写下今天的想法，或者一段长久以来的心事。文字会自动保存，不必去找保存按钮，也不用担心错过任何一瞬间——就像在纸上写字一样，把注意力留给文字本身。",
+  "愿这页纸安静、柔软，陪你写完想写的一切。",
+];
+
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- 设置 ---------- */
+
+const DEFAULT_SETTINGS = {
+  font: "serif",
+  size: 20,
+  theme: "light",
+  focus: "on",
+  typewriter: "on",
+  caret: "soft",
+};
+const FONT_VALUES = new Set(["serif", "wenkai"]);
+const THEME_VALUES = new Set(["light", "night"]);
+const TOGGLE_VALUES = new Set(["on", "off"]);
+const CARET_VALUES = new Set(["soft", "classic", "solid"]);
+// 旧版本存下的光标样式名（流光 / 柔和 / 利落）迁移到现在的三档
+const LEGACY_CARET = { glow: "soft", smooth: "soft", blink: "classic" };
+const SIZE_MIN = 16;
+const SIZE_MAX = 26;
+
+// 存储里的值可能来自旧版本、手动修改或损坏的 JSON：逐项校验，不合法的回退到默认值
+function normalizeSettings(raw) {
+  const next = { ...DEFAULT_SETTINGS };
+  if (!raw || typeof raw !== "object") return next;
+  if (FONT_VALUES.has(raw.font)) next.font = raw.font;
+  if (THEME_VALUES.has(raw.theme)) next.theme = raw.theme;
+  if (TOGGLE_VALUES.has(raw.focus)) next.focus = raw.focus;
+  if (TOGGLE_VALUES.has(raw.typewriter)) next.typewriter = raw.typewriter;
+  if (CARET_VALUES.has(raw.caret)) next.caret = raw.caret;
+  else if (typeof raw.caret === "string" && LEGACY_CARET[raw.caret]) next.caret = LEGACY_CARET[raw.caret];
+  if (typeof raw.size === "number" || (typeof raw.size === "string" && raw.size.trim() !== "")) {
+    const size = Math.round(Number(raw.size));
+    if (Number.isFinite(size)) next.size = Math.min(SIZE_MAX, Math.max(SIZE_MIN, size));
+  }
+  return next;
+}
+
+let settings = (() => {
+  try {
+    return normalizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null"));
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+})();
+
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    /* 隐私模式等情况下静默跳过 */
+  }
+}
+
+function applySettings() {
+  paper.dataset.font = settings.font;
+  paper.dataset.focus = settings.focus;
+  paper.dataset.typewriter = settings.typewriter;
+  document.body.dataset.theme = settings.theme;
+  paper.style.setProperty("--fs", `${settings.size}px`);
+  sizeValueEl.textContent = String(settings.size);
+  sizeDownBtn.disabled = settings.size <= SIZE_MIN;
+  sizeUpBtn.disabled = settings.size >= SIZE_MAX;
+
+  document.querySelectorAll("[data-set]").forEach((btn) => {
+    const on = settings[btn.dataset.set] === btn.dataset.value;
+    btn.classList.toggle("is-on", on);
+    btn.setAttribute("aria-pressed", String(on));
+  });
+
+  // 光标模式（系统"减少动态效果"时退回原生光标），并按新字体 / 字号重新定位
+  paper.dataset.caret = caretMode();
+  refreshCaret(false);
+}
+
+/* ---------- 文档：纯文本段落 ----------
+   模型：paragraphs 是字符串数组，每个元素是一段纯文本，段内的 "\n" 表示段内换行
+   （Shift+Enter）。DOM 里段落是 <p>，段内换行用 <br> 表示。 */
+
+function cleanupText(text) {
+  return text.replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ");
+}
+
+function textOf(node) {
+  if (node.nodeType === 3) return node.textContent;
+  if (node.nodeName === "BR") return "\n";
+  let out = "";
+  node.childNodes.forEach((child) => {
+    out += textOf(child);
+  });
+  return out;
+}
+
+/* 浏览器会在段尾 / 空行放一个占位换行，否则这一行没有高度、光标也落不上去。
+   white-space: pre-wrap 下，段尾的占位是文本节点末尾多出来的一个 "\n"（如 "abc\n\n" 表示
+   "abc" 后跟一个空行）；渲染成 <br> 结构时是末尾多出来的一个占位 <br>（"abc<br><br>"）。
+   两种形态在 textOf 之后都以 "\n" 结尾，去掉最后一个就是真正的段落文本：
+   <p><br></p> → ""；"abc\n\n" → "abc\n"；"abc\n\ndef" → "abc\n\ndef"。 */
+function blockText(el) {
+  let text = textOf(el);
+  if (text.endsWith("\n")) text = text.slice(0, -1);
+  return cleanupText(text);
+}
+
+function serialize() {
+  const blocks = [];
+  let inline = "";
+
+  const flushInline = () => {
+    if (inline === "") return;
+    let text = inline;
+    if (text.endsWith("\n")) text = text.slice(0, -1);
+    blocks.push(cleanupText(text));
+    inline = "";
+  };
+
+  editor.childNodes.forEach((node) => {
+    if (node.nodeType === 3) {
+      inline += node.textContent;
+    } else if (node.nodeName === "BR") {
+      inline += "\n";
+    } else if (BLOCK_TAGS.has(node.tagName)) {
+      flushInline();
+      blocks.push(blockText(node));
+    } else {
+      inline += textOf(node);
+    }
+  });
+  flushInline();
+  return blocks.length ? blocks : [""];
+}
+
+function plainText(blocks = serialize()) {
+  return blocks.join("\n\n");
+}
+
+function renderParagraphs(paragraphs) {
+  editor.innerHTML = "";
+  const list = Array.isArray(paragraphs) && paragraphs.length ? paragraphs : [""];
+  list.forEach((raw) => {
+    const text = typeof raw === "string" ? raw.replace(/\r\n?/g, "\n") : "";
+    const p = document.createElement("p");
+    text.split("\n").forEach((line, i) => {
+      if (i > 0) p.appendChild(document.createElement("br"));
+      if (line) p.appendChild(document.createTextNode(line));
+    });
+    // 整段为空，或段尾是换行：补一个占位 <br> 撑起最后一行
+    if (!text || text.endsWith("\n")) p.appendChild(document.createElement("br"));
+    editor.appendChild(p);
+  });
+}
+
+const DOC_VERSION = 2;
+
+function normalizeParagraphs(input, legacy) {
+  if (!Array.isArray(input)) return null;
+  return input.map((p) => {
+    if (typeof p === "string") {
+      // 兼容旧版本（v1）：旧版把空段落的占位 <br> 存成了 "\n"；从 v2 起 "\n" 只表示真正的段内空行
+      const text = cleanupText(p);
+      return legacy && text === "\n" ? "" : text;
+    }
+    if (typeof p === "number" || typeof p === "boolean") return String(p);
+    return "";
+  });
+}
+
+function loadDocument() {
+  let doc = null;
+  try {
+    doc = JSON.parse(localStorage.getItem(DOC_KEY) || "null");
+  } catch {
+    doc = null;
+  }
+
+  if (doc && typeof doc === "object") {
+    const paragraphs = normalizeParagraphs(doc.paragraphs, doc.v !== DOC_VERSION);
+    const hasTitle = typeof doc.title === "string";
+    if (hasTitle || paragraphs) {
+      titleInput.value = hasTitle ? doc.title : "";
+      renderParagraphs(paragraphs || [""]);
+      if (typeof doc.updatedAt === "number" && Number.isFinite(doc.updatedAt)) {
+        const d = new Date(doc.updatedAt);
+        saveStateEl.textContent = `已保存 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+      refreshCaret(false);
+      refreshFind({ resetIndex: true });
+      return;
+    }
+  }
+
+  titleInput.value = SEED_TITLE;
+  renderParagraphs(SEED_PARAGRAPHS);
+  saveNow();
+  refreshCaret(false);
+  refreshFind({ resetIndex: true });
+}
+
+/* ---------- 保存（自动，防抖） ---------- */
+
+let saveTimer = null;
+let dirty = false; // 有尚未写入 localStorage 的修改
+
+function pad(n) {
+  return String(n).padStart(2, "0");
+}
+
+function saveNow() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  dirty = false;
+  try {
+    localStorage.setItem(
+      DOC_KEY,
+      JSON.stringify({
+        v: DOC_VERSION,
+        title: titleInput.value,
+        paragraphs: serialize(),
+        updatedAt: Date.now(),
+      }),
+    );
+    const now = new Date();
+    saveStateEl.textContent = `已保存 ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  } catch {
+    saveStateEl.textContent = "无法保存到本机";
+  }
+}
+
+function scheduleSave() {
+  dirty = true;
+  saveStateEl.textContent = "保存中…";
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveNow, 250);
+}
+
+/* ---------- 字数与占位符 ---------- */
+
+function updateCount() {
+  const plain = plainText();
+  const chars = [...`${titleInput.value} ${plain}`.replace(/\s/g, "")].length;
+  countEl.textContent = `${chars.toLocaleString("zh-CN")} 字`;
+  editor.dataset.empty = String(!plain.trim());
+}
+
+/* ---------- 当前段落与专注淡化 ---------- */
+
+function directBlock(node, offset) {
+  // 光标落到文末时，锚点可能是编辑器本身（offset=子节点数），需回退到最后一个子块
+  if (node === editor) {
+    const kids = [...editor.children];
+    if (!kids.length) return null;
+    const idx = Math.min(Math.max((offset ?? kids.length) - 1, 0), kids.length - 1);
+    return kids[idx];
+  }
+  let el = node?.nodeType === 1 ? node : node?.parentElement;
+  while (el && el.parentElement !== editor) el = el.parentElement;
+  return el && el.parentElement === editor ? el : null;
+}
+
+function clearActive() {
+  editor
+    .querySelectorAll(":scope > .active, :scope > .prev")
+    .forEach((el) => el.classList.remove("active", "prev"));
+}
+
+function updateActive() {
+  clearActive();
+
+  const sel = window.getSelection();
+  // 以"活动端"（focus：光标真正闪烁的位置）为准，选区反向拖动时也能淡化正确的段落
+  const node = sel?.focusNode || sel?.anchorNode;
+  if (!node || !editor.contains(node)) return;
+  const offset = sel.focusNode ? sel.focusOffset : sel.anchorOffset;
+
+  const block = directBlock(node, offset);
+  editor.classList.toggle("has-active", Boolean(block));
+  if (!block) return;
+  block.classList.add("active");
+  block.previousElementSibling?.classList.add("prev");
+}
+
+/* ---------- 打字机滚动：只在光标溢出舒适区时轻推 ---------- */
+
+let keyboardNav = false;
+
+function maybeTypewriterScroll() {
+  if (settings.typewriter !== "on") return;
+  if (!editor.classList.contains("is-focused")) return;
+  if (composing) return;
+
+  const sel = window.getSelection();
+  if (!sel?.isCollapsed || !editor.contains(sel.anchorNode)) return;
+
+  let centerY = null;
+  const range = sel.getRangeAt(0).cloneRange();
+  range.collapse(true);
+  const rects = range.getClientRects();
+  if (rects.length) {
+    const r = rects[rects.length - 1];
+    centerY = r.top + r.height / 2;
+  }
+
+  if (centerY === null) {
+    const block = directBlock(sel.anchorNode);
+    if (!block) return;
+    const r = block.getBoundingClientRect();
+    centerY = r.top + r.height / 2;
+  }
+
+  const topBand = window.innerHeight * 0.18;
+  const bottomBand = window.innerHeight * 0.62;
+  if (centerY >= topBand && centerY <= bottomBand) return;
+
+  const targetY = Math.max(
+    0,
+    window.scrollY + centerY - window.innerHeight * 0.42,
+  );
+  const distance = Math.abs(targetY - window.scrollY);
+  window.scrollTo({
+    top: targetY,
+    /* 小距离直接到位，避免连续平滑滚动互相打架 */
+    behavior: reducedMotion || distance < 120 ? "auto" : "smooth",
+  });
+}
+
+/* ---------- 编辑器行为 ---------- */
+
+let composing = false;
+
+try {
+  document.execCommand("defaultParagraphSeparator", false, "p");
+} catch {
+  /* 不支持的浏览器会自动退回块级序列化 */
+}
+
+function moveCaretTo(node, offset) {
+  const range = document.createRange();
+  range.setStart(node, offset);
+  range.collapse(true);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+function caretToEnd() {
+  const sel = window.getSelection();
+  const range = document.createRange();
+  range.selectNodeContents(editor);
+  range.collapse(false);
+  sel.removeAllRanges();
+  sel.addRange(range);
+  updateActive();
+  refreshCaret(true);
+}
+
+/* ---------- 自绘光标（仿 VS Code）：快速到位再柔和收尾 + 停顿后闪烁 ----------
+   VS Code 的光标是绝对定位的 div：位置变化靠 CSS transition 滑过去；打字 / 移动时保持实心，
+   停下 500ms 后才开始闪。动效参数按通用动效规范取"短而克制"（见 style.css 注释）。
+   原生光标在正文里始终隐藏（caret-color: transparent），IME 组字期间也由自绘光标跟随；
+   只有系统开启"减少动态效果"时才恢复原生光标。 */
+
+const CARET_BLINK_DELAY = 500; // 停顿多久后开始闪（与 VS Code 的 BLINK_INTERVAL 一致）
+const CARET_HALF_WIDTH = 1; // 2px 宽光标骑在字符边界上：左移 1px
+
+let caretShown = false;
+let caretBlinkTimer = null;
+
+function caretMode() {
+  return reducedMotion ? "native" : settings.caret;
+}
+
+function clearCaretBlink() {
+  clearTimeout(caretBlinkTimer);
+  caretBlinkTimer = null;
+  caretLayer.classList.remove("is-blinking");
+}
+
+function scheduleCaretBlink() {
+  clearCaretBlink();
+  if (caretMode() === "native" || settings.caret === "solid") return;
+  caretBlinkTimer = setTimeout(() => {
+    if (caretShown) caretLayer.classList.add("is-blinking");
+  }, CARET_BLINK_DELAY);
+}
+
+function setCaretParts(x, y, height) {
+  caretEl.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+  caretEl.style.height = `${height.toFixed(2)}px`;
+}
+
+function showCaret(pos, animate) {
+  const sheetRect = sheetEl.getBoundingClientRect();
+  const x = pos.left - sheetRect.left - CARET_HALF_WIDTH;
+  const y = pos.top - sheetRect.top;
+  const instant = !animate || !caretShown;
+
+  if (instant) {
+    // 首次出现 / 失焦后重新出现 / 布局变化：直接定位，不能让光标从旧位置"飞"过来
+    caretLayer.classList.add("is-instant");
+    caretLayer.classList.remove("is-blinking");
+  }
+  setCaretParts(x, y, pos.height);
+  caretLayer.classList.add("is-visible");
+  if (instant) {
+    void caretLayer.offsetWidth; // 先让无过渡的定位落地，之后的移动才带过渡
+    caretLayer.classList.remove("is-instant");
+  }
+  caretShown = true;
+  scheduleCaretBlink();
+}
+
+function hideCaret() {
+  if (!caretShown && !caretLayer.classList.contains("is-visible")) return;
+  caretShown = false;
+  clearCaretBlink();
+  caretLayer.classList.remove("is-selecting");
+  caretLayer.classList.add("is-instant");
+  caretLayer.classList.remove("is-visible");
+  void caretLayer.offsetWidth;
+  caretLayer.classList.remove("is-instant");
+}
+
+// 焦点离开文字区（正文 / 标题）之后才藏光标。标题和正文之间切换时保持同一根光标，
+// 由新获得焦点的一方把它滑到新位置（标题和正文在同一个 .sheet 里，坐标是连续的）。
+// 用 setTimeout(0) 等焦点切换（blur → focus）完成后再判断新的 activeElement。
+function scheduleHideCaret() {
+  setTimeout(() => {
+    const active = document.activeElement;
+    if (active !== editor && active !== titleInput) hideCaret();
+  }, 0);
+}
+
+function refreshCaret(animate = true) {
+  if (caretMode() === "native") {
+    hideCaret();
+    return;
+  }
+  const active = document.activeElement;
+  let pos = null;
+  let selecting = false;
+
+  if (active === titleInput) {
+    // 标题输入框：没有 DOM Range 可用，用隐藏镜像按 selectionStart/End 量出光标位置
+    const start = titleInput.selectionStart ?? titleInput.value.length;
+    const end = titleInput.selectionEnd ?? start;
+    selecting = start !== end;
+    pos = measureTitleCaret(selecting);
+  } else if (active === editor) {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !sel.focusNode) {
+      if (!composing) hideCaret();
+      return;
+    }
+
+    const collapsed = sel.isCollapsed;
+    // IME 拼字过程中 Chrome 会先给出"整段拼音被选中"的瞬时选态（compositionupdate 之后、input 之前）。
+    // 这时不能把光标藏掉/重置，否则紧接着的定位会走"瞬间到位"，拼音期间就没有滑动动效了。
+    if (composing && !collapsed) return;
+
+    if (!editor.contains(sel.focusNode) || !editor.contains(sel.anchorNode)) {
+      hideCaret();
+      return;
+    }
+
+    // 有选区时，光标落在"活动端"（鼠标拖动 / Shift+方向键最后到达的那一端：可能是左侧也可能是右侧），
+    // 和输入法、多数编辑器的习惯一致；选区折叠后活动端就是唯一的光标位置。
+    selecting = !collapsed;
+    pos = measureCaretAt(sel.focusNode, sel.focusOffset);
+  } else {
+    hideCaret();
+    return;
+  }
+
+  if (!pos) {
+    hideCaret();
+    return;
+  }
+  caretLayer.classList.toggle("is-selecting", selecting);
+  showCaret(pos, animate);
+}
+
+/* 标题输入框的光标矩形。
+   <input> 里拿不到 DOM 选区，用隐藏镜像 span 复刻标题的字体 / 字号 / 字重 / 字距：
+   - 光标 x = 输入框内容左缘 − 横向滚动量 + 光标前文字的排版宽度
+   - 光标高 = 折叠 Range 在镜像里量到的字体行高（与正文同一套字体度量）
+   - 垂直方向与输入框垂直居中（标题 line-height 1.5 > 字体 ascent+descent，原生光标就是这样居中） */
+function measureTitleCaret(selecting) {
+  const value = titleInput.value;
+  const start = titleInput.selectionStart ?? value.length;
+  const end = titleInput.selectionEnd ?? start;
+  // 选区有方向时，活动端（闪烁光标所在的一端）是反向选择的起点、正向选择的终点
+  const caretIndex = selecting && titleInput.selectionDirection === "backward" ? start : end;
+  const cs = getComputedStyle(titleInput);
+  const inputRect = titleInput.getBoundingClientRect();
+
+  titleMirror.style.fontFamily = cs.fontFamily;
+  titleMirror.style.fontSize = cs.fontSize;
+  titleMirror.style.fontWeight = cs.fontWeight;
+  titleMirror.style.fontStyle = cs.fontStyle;
+  titleMirror.style.letterSpacing = cs.letterSpacing;
+  titleMirror.style.fontVariant = cs.fontVariant;
+  titleMirror.style.textTransform = cs.textTransform;
+  // 末尾加一个零宽字符：即使光标前是空格，镜像宽度也能把空格算进去
+  titleMirror.textContent = `${value.slice(0, caretIndex)}\u200b`;
+
+  let prefixWidth = titleMirror.getBoundingClientRect().width;
+  let height = 0;
+  const textNode = titleMirror.firstChild;
+  if (textNode) {
+    const range = document.createRange();
+    range.setStart(textNode, caretIndex);
+    range.collapse(true);
+    const rects = range.getClientRects();
+    for (let i = rects.length - 1; i >= 0; i--) {
+      if (rects[i].height > 0) {
+        height = rects[i].height;
+        break;
+      }
+    }
+  }
+  if (!(height > 0)) {
+    // 极端兜底：按已知字体度量估算（思源宋体 1.44em，文楷 1.32em）
+    height = parseFloat(cs.fontSize) * (settings.font === "wenkai" ? 1.32 : 1.44);
+  }
+
+  const paddingLeft = parseFloat(cs.paddingLeft) || 0;
+  const scroll = titleInput.scrollLeft || 0;
+  let left = inputRect.left + paddingLeft - scroll + prefixWidth;
+  // 输入框横向滚动时，光标不能越过左右内缘
+  left = Math.min(Math.max(left, inputRect.left), inputRect.right - 2);
+  const top = inputRect.top + (inputRect.height - height) / 2;
+  return { left, top, height };
+}
+
+/* 光标矩形（视口坐标）。在文字边界上，Chrome 折叠 Range 的 client rect 就是原生光标的位置：
+   x = 光标左缘，top / height = 光标高度（按首选字体度量）。空行、段尾换行时 Chrome 不给 rect，
+   走 fallbackCaret。 */
+function measureCaretAt(node, offset) {
+  const range = document.createRange();
+  try {
+    range.setStart(node, offset);
+    range.collapse(true);
+  } catch {
+    return fallbackCaret(node, offset);
+  }
+  const rects = range.getClientRects();
+  for (let i = rects.length - 1; i >= 0; i--) {
+    const r = rects[i];
+    if (r.height > 0) return { left: r.left, top: r.top, height: r.height };
+  }
+  return fallbackCaret(node, offset);
+}
+
+function fallbackCaret(node, offset) {
+  const block = directBlock(node, offset);
+  if (!block) return null;
+  const blockRect = block.getBoundingClientRect();
+  const pointNode = node === editor ? block : node;
+  const pointOffset = node === editor ? block.childNodes.length : offset;
+
+  // 1) <br> 占位：Chrome 里 <br> 的矩形恰好就是它所在行的光标矩形（空段落、Shift+Enter 产生的空行都适用）
+  const brs = block.querySelectorAll("br");
+  if (brs.length) {
+    let pointRange = null;
+    try {
+      pointRange = document.createRange();
+      pointRange.setStart(pointNode, pointOffset);
+      pointRange.collapse(true);
+    } catch {
+      pointRange = null;
+    }
+    if (pointRange) {
+      let next = null;
+      let prev = null;
+      brs.forEach((br) => {
+        const brRange = document.createRange();
+        brRange.selectNode(br);
+        const cmp = pointRange.compareBoundaryPoints(Range.START_TO_START, brRange);
+        if (cmp <= 0) {
+          if (!next) next = br;
+        } else {
+          prev = br;
+        }
+      });
+      const chosen = next || prev;
+      if (chosen) {
+        const r = chosen.getBoundingClientRect();
+        if (r.height > 0) return { left: r.left, top: r.top, height: r.height };
+      }
+    }
+  }
+
+  // 2) pre-wrap 下 Chrome 原生 Shift+Enter 产生的 "\n" 文本节点：往前找同一行或上一行可见文字的矩形，
+  //    每跨过一个换行就往下加一个行高
+  const byText = textNewlineCaret(block, blockRect, pointNode, pointOffset);
+  if (byText) return byText;
+
+  const h = defaultCaretHeight();
+  const lh = lineHeightPx();
+  return { left: blockRect.left, top: blockRect.top + Math.max(0, (lh - h) / 2), height: h };
+}
+
+function lineHeightPx() {
+  const v = parseFloat(getComputedStyle(editor).lineHeight);
+  return Number.isFinite(v) && v > 0 ? v : 37;
+}
+
+function lastTextRect(textNode, end) {
+  const range = document.createRange();
+  try {
+    range.setStart(textNode, 0);
+    range.setEnd(textNode, end);
+  } catch {
+    return null;
+  }
+  const rects = range.getClientRects();
+  for (let i = rects.length - 1; i >= 0; i--) {
+    if (rects[i].height > 0) return rects[i];
+  }
+  return null;
+}
+
+function defaultCaretHeight() {
+  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    if (!node.textContent) continue;
+    const r = lastTextRect(node, node.textContent.length);
+    if (r) return r.height;
+  }
+  return Math.round(lineHeightPx() * 0.78);
+}
+
+function textNewlineCaret(block, blockRect, pointNode, pointOffset) {
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  const texts = [];
+  while (walker.nextNode()) texts.push(walker.currentNode);
+  if (!texts.length) return null;
+
+  let target = null;
+  let offset = 0;
+  if (pointNode.nodeType === 3) {
+    target = pointNode;
+    offset = pointOffset;
+  } else {
+    // 元素锚点（空段落 / 段尾）：换算到相邻的文本节点
+    const child = pointNode.childNodes[pointOffset] || null;
+    const prev = pointOffset > 0 ? pointNode.childNodes[pointOffset - 1] : null;
+    if (child && child.nodeType === 3) {
+      target = child;
+      offset = 0;
+    } else if (child && child.nodeType === 1) {
+      target = document.createTreeWalker(child, NodeFilter.SHOW_TEXT).nextNode();
+      offset = 0;
+    } else if (prev && prev.nodeType === 3) {
+      target = prev;
+      offset = prev.length;
+    } else if (prev && prev.nodeType === 1) {
+      const w = document.createTreeWalker(prev, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = w.nextNode())) {
+        target = n;
+        offset = n.length;
+      }
+    }
+  }
+  const idx = target ? texts.indexOf(target) : -1;
+  if (idx < 0) return null;
+
+  const lh = lineHeightPx();
+  const countNewlines = (s) => (s.match(/\n/g) || []).length;
+  const trailingNewlines = (s) => (s.match(/\n*$/) || [""])[0].length;
+
+  let breaks = 0;
+  let ref = null;
+  const before = target.textContent.slice(0, offset);
+  const trail = trailingNewlines(before);
+  const visible = before.slice(0, before.length - trail);
+  if (visible) {
+    const r = lastTextRect(target, visible.length);
+    if (r) {
+      ref = r;
+      breaks = trail;
+    }
+  }
+  if (!ref) {
+    breaks = countNewlines(before);
+    for (let i = idx - 1; i >= 0; i--) {
+      const t = texts[i];
+      const s = t.textContent;
+      const tr = trailingNewlines(s);
+      const vis = s.slice(0, s.length - tr);
+      if (vis) {
+        const r = lastTextRect(t, vis.length);
+        if (r) {
+          ref = r;
+          breaks += tr;
+          break;
+        }
+      }
+      breaks += countNewlines(s);
+    }
+  }
+  if (!ref) {
+    const h = defaultCaretHeight();
+    return { left: blockRect.left, top: blockRect.top + Math.max(0, (lh - h) / 2) + breaks * lh, height: h };
+  }
+  if (breaks === 0) return { left: ref.right, top: ref.top, height: ref.height };
+  return { left: blockRect.left, top: ref.top + breaks * lh, height: ref.height };
+}
+
+// execCommand("insertText") 在主流浏览器里都能把多行文本转成正确的段落 / <br>；
+// 它返回 false 或抛错时，用 Range 手工插入同样的结构（同样遵循占位 <br> 约定）。
+function insertPlainTextFallback(text) {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount) return;
+  const range = sel.getRangeAt(0);
+  range.deleteContents();
+
+  const fragment = document.createDocumentFragment();
+  const nodes = [];
+  text.split("\n").forEach((line, i) => {
+    if (i > 0) {
+      const br = document.createElement("br");
+      fragment.appendChild(br);
+      nodes.push(br);
+    }
+    if (line) {
+      const t = document.createTextNode(line);
+      fragment.appendChild(t);
+      nodes.push(t);
+    }
+  });
+  if (nodes.length === 0 || text.endsWith("\n")) {
+    const br = document.createElement("br");
+    fragment.appendChild(br);
+    nodes.push(br);
+  }
+  range.insertNode(fragment);
+
+  const after = document.createRange();
+  after.setStartAfter(nodes[nodes.length - 1]);
+  after.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(after);
+
+  // 程序化修改不会触发 input，手动同步一次状态
+  editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+}
+
+function insertPlainText(text) {
+  const value = cleanupText(text);
+  if (!value) return;
+  let ok = false;
+  try {
+    ok = document.execCommand("insertText", false, value);
+  } catch {
+    ok = false;
+  }
+  if (!ok) insertPlainTextFallback(value);
+}
+
+editor.addEventListener("focus", () => {
+  editor.classList.add("is-focused");
+  updateActive();
+  // 等鼠标按下带来的选区更新完成后再定位：
+  // 从空白 / 面板点进来时光标本来就是隐藏的，会直接出现；从标题切过来时则平滑滑到正文里
+  requestAnimationFrame(() => refreshCaret(true));
+});
+
+editor.addEventListener("blur", () => {
+  editor.classList.remove("is-focused");
+  editor.classList.remove("has-active");
+  clearActive();
+  scheduleHideCaret();
+});
+
+// IME 组字（拼音）期间不切回原生光标：Chrome 会把选区停在拼音末尾，自绘光标照常跟着走，
+// 这样打字、组字、上屏全程都是同一根光标，不会突然变成系统默认的 1px 闪烁光标。
+editor.addEventListener("compositionstart", () => {
+  composing = true;
+  refreshCaret(true);
+});
+
+editor.addEventListener("compositionupdate", () => {
+  refreshCaret(true);
+});
+
+editor.addEventListener("compositionend", () => {
+  composing = false;
+  updateCount();
+  updateActive();
+  scheduleSave();
+  refreshCaret(true);
+  requestAnimationFrame(() => {
+    refreshCaret(true);
+    maybeTypewriterScroll();
+  });
+});
+
+editor.addEventListener("input", (e) => {
+  updateCount();
+  if (!composing && !e.isComposing) updateActive();
+  refreshCaret(true);
+  if (!composing && !e.isComposing) requestAnimationFrame(maybeTypewriterScroll);
+  scheduleSave();
+});
+
+editor.addEventListener("keydown", (e) => {
+  if (e.isComposing || e.keyCode === 229) return;
+
+  if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    e.preventDefault();
+    insertPlainText("　");
+    return;
+  }
+
+  // 纯文本：屏蔽加粗 / 斜体 / 下划线，避免编辑区里出现与纯文本模型不一致的格式
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && ["b", "i", "u"].includes(e.key.toLowerCase())) {
+    e.preventDefault();
+  }
+});
+
+editor.addEventListener("beforeinput", (e) => {
+  const type = e.inputType || "";
+  if (type.startsWith("format") || type === "insertFromDrop") e.preventDefault();
+});
+
+editor.addEventListener("paste", (e) => {
+  e.preventDefault();
+  const text = e.clipboardData ? e.clipboardData.getData("text/plain") : "";
+  if (text) insertPlainText(text);
+});
+
+// 拖放：编辑区内部的原生拖动沿用浏览器行为；从外面拖进来的内容只取纯文本
+let draggingInside = false;
+
+editor.addEventListener("dragstart", () => {
+  draggingInside = true;
+});
+
+editor.addEventListener("dragend", () => {
+  draggingInside = false;
+});
+
+editor.addEventListener("dragover", (e) => {
+  if (draggingInside) return;
+  e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+});
+
+editor.addEventListener("drop", (e) => {
+  if (draggingInside) return;
+  e.preventDefault();
+  let range = null;
+  if (typeof document.caretRangeFromPoint === "function") {
+    range = document.caretRangeFromPoint(e.clientX, e.clientY);
+  } else if (typeof document.caretPositionFromPoint === "function") {
+    const pos = document.caretPositionFromPoint(e.clientX, e.clientY);
+    if (pos) {
+      range = document.createRange();
+      range.setStart(pos.offsetNode, pos.offset);
+    }
+  }
+  if (range && editor.contains(range.startContainer)) {
+    range.collapse(true);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+  const text = e.dataTransfer ? e.dataTransfer.getData("text/plain") : "";
+  if (text) insertPlainText(text);
+  editor.focus({ preventScroll: true });
+});
+
+// 拖到编辑器以外的地方：什么也不做，防止把图片 / 文件直接拖进页面而离开应用
+window.addEventListener("dragover", (e) => {
+  if (!editor.contains(e.target)) e.preventDefault();
+});
+
+window.addEventListener("drop", (e) => {
+  if (!editor.contains(e.target)) e.preventDefault();
+});
+
+editor.addEventListener("mousedown", () => {
+  keyboardNav = false;
+});
+
+window.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    saveNow();
+    return;
+  }
+  keyboardNav = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", "Enter"].includes(e.key);
+});
+
+document.addEventListener("selectionchange", () => {
+  // 标题输入框里的光标变化（方向键、鼠标选字、输入法）也走同一条自绘光标通道
+  if (document.activeElement === titleInput) {
+    refreshCaret(true);
+    return;
+  }
+  const sel = window.getSelection();
+  if (!sel?.anchorNode || !editor.contains(sel.anchorNode)) {
+    if (document.activeElement !== titleInput) hideCaret();
+    return;
+  }
+  if (composing) {
+    // 组字期间只让光标跟着拼音走，不改段落淡化、不触发打字机滚动
+    refreshCaret(true);
+    return;
+  }
+  updateActive();
+  refreshCaret(true);
+  if (keyboardNav) requestAnimationFrame(maybeTypewriterScroll);
+});
+
+/* 点击纸面空白处 / 从正文里拖选到空白处松开：两种情况都会在纸面上派发 click，必须区分开。
+   - 真正的"点空白"：回到刚打开页面时的状态——失焦、清掉选区、取消专注淡化，不放置光标
+   - 在正文或标题里按下鼠标拖选、在空白处松开：保留选区，不能把光标甩到文末 */
+let pointerDownInText = false;
+
+window.addEventListener(
+  "pointerdown",
+  (e) => {
+    pointerDownInText = editor.contains(e.target) || titleInput.contains(e.target);
+  },
+  true,
+);
+
+function leaveEditing() {
+  const sel = window.getSelection();
+  if (sel && sel.rangeCount) sel.removeAllRanges();
+  const active = document.activeElement;
+  if (active === editor || active === titleInput) active.blur();
+  editor.classList.remove("is-focused", "has-active");
+  clearActive();
+  hideCaret();
+}
+
+paper.addEventListener("click", (e) => {
+  // 拖选的 mouseup 落在空白处时，click 的 target 是按下与松开的公共祖先（纸面），
+  // 但 pointerdown 发生在文字里——这是拖选的一部分，不是点空白
+  if (pointerDownInText) return;
+  if (e.target.closest("input, button")) return;
+  if (editor.contains(e.target)) return;
+  leaveEditing();
+});
+
+/* 标题输入框：与正文共用同一根自绘光标（隐藏原生光标，靠镜像定位） */
+titleInput.addEventListener("focus", () => {
+  requestAnimationFrame(() => refreshCaret(true));
+});
+
+titleInput.addEventListener("blur", () => {
+  scheduleHideCaret();
+});
+
+titleInput.addEventListener("input", () => {
+  updateCount();
+  scheduleSave();
+  refreshCaret(true);
+});
+
+// 方向键 / Home / End 移动光标、鼠标点选与拖选、选中文字：都重新量一次位置
+titleInput.addEventListener("keyup", () => refreshCaret(true));
+titleInput.addEventListener("mouseup", () => refreshCaret(true));
+titleInput.addEventListener("select", () => refreshCaret(true));
+titleInput.addEventListener("pointerdown", () => queueMicrotask(() => refreshCaret(true)));
+
+// 标题里按 Enter：进入正文开头，键盘流不用再找鼠标
+titleInput.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+  e.preventDefault();
+  editor.focus({ preventScroll: true });
+  const first = editor.firstElementChild;
+  if (first) moveCaretTo(first, 0);
+  else caretToEnd();
+  updateActive();
+  // 光标从标题滑到正文开头（同一根光标，带过渡）
+  refreshCaret(true);
+});
+
+/* ---------- 设置面板 ---------- */
+
+// 分段选择器（字体 / 光标 / 主题 / 专注 / 滚动）的选中态滑块：
+// 每个分段组注入一个 .seg-thumb，按选中按钮的偏移量与尺寸定位，切换时靠 transform / width 过渡滑过去
+const segGroups = [...panel.querySelectorAll(".segmented")].filter((group) => group.querySelector("[data-set]"));
+const segThumbs = new Map();
+
+segGroups.forEach((group) => {
+  const thumb = document.createElement("span");
+  thumb.className = "seg-thumb is-instant";
+  thumb.setAttribute("aria-hidden", "true");
+  group.prepend(thumb);
+  segThumbs.set(group, thumb);
+});
+
+function updateSegThumbs(animate = false) {
+  segGroups.forEach((group) => {
+    const thumb = segThumbs.get(group);
+    if (!thumb) return;
+    const active = group.querySelector("button.is-on");
+    if (!active || group.offsetParent === null) {
+      // 面板隐藏时量不到尺寸：等面板打开时再定位
+      thumb.style.opacity = active ? "1" : "0";
+      return;
+    }
+    if (!animate) thumb.classList.add("is-instant");
+    thumb.style.width = `${active.offsetWidth}px`;
+    thumb.style.height = `${active.offsetHeight}px`;
+    thumb.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
+    thumb.style.opacity = "1";
+    if (!animate) {
+      void thumb.offsetWidth;
+      thumb.classList.remove("is-instant");
+    }
+  });
+}
+
+/* 主题切换用 View Transitions API 做一次整页交叉淡化（约 280ms，Material 的 fade-through 思路：
+   旧画面淡出、新画面淡入，避免十几种颜色各自以不同速度渐变而显得零碎）。
+   切换期间暂停各元素自带的颜色过渡，否则新快照会拍到过渡起点（旧颜色）。
+   浏览器不支持或系统开启"减少动态效果"时，退回各元素原有的 CSS 颜色过渡。 */
+function setThemeWithTransition(nextTheme) {
+  const commit = () => {
+    settings.theme = nextTheme;
+    applySettings();
+    saveSettings();
+  };
+  if (typeof document.startViewTransition !== "function" || reducedMotion) {
+    commit();
+    return;
+  }
+  const root = document.documentElement;
+  root.classList.add("theme-switching");
+  const transition = document.startViewTransition(commit);
+  transition.finished.finally(() => {
+    root.classList.remove("theme-switching");
+    updateSegThumbs(false);
+  });
+}
+
+document.querySelectorAll("[data-set]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const key = btn.dataset.set;
+    const value = btn.dataset.value;
+    const changed = settings[key] !== value;
+    if (!changed) return;
+    if (key === "theme") {
+      setThemeWithTransition(value);
+      return;
+    }
+    settings[key] = value;
+    applySettings();
+    saveSettings();
+    updateSegThumbs(true);
+  });
+});
+
+sizeDownBtn.addEventListener("click", () => {
+  settings.size = Math.max(SIZE_MIN, settings.size - 1);
+  applySettings();
+  saveSettings();
+});
+
+sizeUpBtn.addEventListener("click", () => {
+  settings.size = Math.min(SIZE_MAX, settings.size + 1);
+  applySettings();
+  saveSettings();
+});
+
+/* ---------- 设置与工具弹窗：开关、焦点管理 ---------- */
+
+const panelCloseBtn = document.getElementById("panelClose");
+const modalBackdrop = document.getElementById("modalBackdrop");
+let panelCloseTimer = null;
+
+const FOCUSABLE_SELECTOR =
+  'button:not(:disabled):not([hidden]), input:not(:disabled):not([type="hidden"]), [href], select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
+function panelFocusable() {
+  return [...panel.querySelectorAll(FOCUSABLE_SELECTOR)].filter((el) => el.offsetParent !== null || el === document.activeElement);
+}
+
+function openPanel() {
+  clearTimeout(panelCloseTimer);
+  panel.classList.remove("is-closing");
+  modalBackdrop.classList.remove("is-closing");
+  // 锁定背景滚动；按当前滚动条宽度补偿 padding，打开瞬间纸面不会横向跳一下
+  const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+  document.documentElement.style.setProperty("--modal-sbw", `${Math.max(0, scrollbarWidth)}px`);
+  document.documentElement.classList.add("modal-open");
+  panel.hidden = false;
+  modalBackdrop.hidden = false;
+  panelToggle.setAttribute("aria-expanded", "true");
+  updateSegThumbs(false);
+  hideFindbar();
+  // 如果之前留有关键词，重新高亮一次
+  refreshFind({ resetIndex: false });
+  panelCloseBtn.focus({ preventScroll: true });
+}
+
+function closePanel({ restoreFocus = false } = {}) {
+  panelToggle.setAttribute("aria-expanded", "false");
+  resetNewPageConfirm();
+  resetToolStatus();
+  clearToolUndo();
+  if (panel.hidden) return;
+
+  // 查找：弹窗关掉后，如果有关键词和命中，保留高亮并显示底部查找条
+  const query = findInput.value;
+  if (query.trim()) refreshFind({ resetIndex: false });
+  if (!query.trim() || findMatches.length === 0) clearFind();
+
+  const finish = () => {
+    panel.hidden = true;
+    modalBackdrop.hidden = true;
+    panel.classList.remove("is-closing");
+    modalBackdrop.classList.remove("is-closing");
+    document.documentElement.classList.remove("modal-open");
+    showFindbarIfNeeded();
+  };
+  clearTimeout(panelCloseTimer);
+  if (reducedMotion) {
+    finish();
+  } else {
+    panel.classList.add("is-closing");
+    modalBackdrop.classList.add("is-closing");
+    panelCloseTimer = setTimeout(finish, 180);
+  }
+  if (restoreFocus) panelToggle.focus({ preventScroll: true });
+}
+
+panelToggle.addEventListener("click", () => {
+  if (!panel.hidden && !panel.classList.contains("is-closing")) {
+    closePanel();
+    return;
+  }
+  openPanel();
+});
+
+panelCloseBtn.addEventListener("click", () => {
+  closePanel({ restoreFocus: true });
+});
+
+// 点遮罩关闭（点弹窗内部不关）
+modalBackdrop.addEventListener("click", () => {
+  closePanel({ restoreFocus: true });
+});
+
+// 弹窗打开时锁定滚轮 / 触摸滚动（遮罩盖在页面上，避免背景跟着滚）
+modalBackdrop.addEventListener("wheel", (e) => e.preventDefault(), { passive: false });
+modalBackdrop.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+
+// Esc 关闭弹窗（或查找条）；Tab 在弹窗内循环，不跑到背景里
+document.addEventListener("keydown", (e) => {
+  if (!panel.hidden) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closePanel({ restoreFocus: true });
+      return;
+    }
+    if (e.key === "Tab") {
+      const items = panelFocusable();
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey) {
+        if (active === first || !panel.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !panel.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    return;
+  }
+  if (e.key === "Escape" && findbarShown) {
+    e.preventDefault();
+    clearFind();
+  }
+});
+
+// 点弹窗外（比如 HUD）也关闭：保留原有行为（遮罩已覆盖绝大多数情况）
+document.addEventListener("click", (e) => {
+  if (panel.hidden) return;
+  if (panel.contains(e.target) || e.target.closest("#hud")) return;
+  closePanel();
+});
+
+/* ---------- 下载为纯文本 ---------- */
+
+function safeFileName(raw) {
+  let base = String(raw || "")
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/[\\/:*?"<>|]/g, "")
+    .replace(/[. ]+$/g, "")
+    .trim()
+    .slice(0, 80)
+    .replace(/[. ]+$/g, "");
+  if (!base) return "无题";
+  // Windows 保留设备名（CON、NUL、COM1…）不能直接当文件名
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(base)) base = `_${base}`;
+  return base;
+}
+
+// Blob URL 不能马上回收：下载交给浏览器的下载管理器是异步的，过早 revoke 会把下载取消。
+// 留到下一次下载或页面卸载时再回收。
+let lastBlobUrl = null;
+
+function releaseBlobUrl() {
+  if (lastBlobUrl) {
+    URL.revokeObjectURL(lastBlobUrl);
+    lastBlobUrl = null;
+  }
+}
+
+document.getElementById("downloadBtn").addEventListener("click", () => {
+  releaseBlobUrl();
+  const title = titleInput.value.trim();
+  const body = plainText().trim();
+  const content = `${[title, body].filter(Boolean).join("\n\n")}\n`;
+  const url = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
+  lastBlobUrl = url;
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${safeFileName(title)}.txt`;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+});
+
+/* ---------- 新建一页：两次点击确认，避免误清 ---------- */
+
+const newPageBtn = document.getElementById("newPageBtn");
+let confirmingNewPage = false;
+let confirmTimer = null;
+
+function resetNewPageConfirm() {
+  clearTimeout(confirmTimer);
+  confirmingNewPage = false;
+  newPageBtn.textContent = "新建一页";
+  newPageBtn.classList.remove("is-confirming");
+}
+
+newPageBtn.addEventListener("click", () => {
+  if (!confirmingNewPage) {
+    confirmingNewPage = true;
+    newPageBtn.textContent = "再点一次清空本页";
+    newPageBtn.classList.add("is-confirming");
+    confirmTimer = setTimeout(resetNewPageConfirm, 2800);
+    return;
+  }
+  resetNewPageConfirm();
+  titleInput.value = "";
+  renderParagraphs([""]);
+  clearFind();
+  updateCount();
+  clearActive();
+  editor.classList.remove("has-active");
+  hideCaret();
+  saveNow();
+  closePanel();
+  window.scrollTo(0, 0);
+  titleInput.focus();
+});
+
+/* ---------- 文本工具：清理空行 / 查找 / 正则替换 ---------- */
+
+const findLayer = document.getElementById("findLayer");
+const findInput = document.getElementById("findInput");
+const findCountEl = document.getElementById("findCount");
+const findPrevBtn = document.getElementById("findPrev");
+const findNextBtn = document.getElementById("findNext");
+const cleanBlankBtn = document.getElementById("cleanBlankBtn");
+const regexFindInput = document.getElementById("regexFind");
+const regexReplaceInput = document.getElementById("regexReplace");
+const regexIgnoreCase = document.getElementById("regexIgnoreCase");
+const regexRunBtn = document.getElementById("regexRun");
+const toolStatusEl = document.getElementById("toolStatus");
+const toolStatusText = document.getElementById("toolStatusText");
+const toolUndoBtn = document.getElementById("toolUndo");
+const findbar = document.getElementById("findbar");
+const findbarQuery = document.getElementById("findbarQuery");
+const findbarCount = document.getElementById("findbarCount");
+const findbarPrev = document.getElementById("findbarPrev");
+const findbarNext = document.getElementById("findbarNext");
+const findbarClose = document.getElementById("findbarClose");
+
+let toolUndoState = null;
+let findMatches = [];
+let findActive = 0;
+let findbarShown = false;
+const MAX_FIND_HITS = 400;
+
+/* ---- 工具状态条与撤销 ---- */
+
+function setToolStatus(text, { error = false, undo = false } = {}) {
+  toolStatusEl.hidden = false;
+  toolStatusEl.classList.toggle("is-error", error);
+  toolStatusText.textContent = text;
+  toolUndoBtn.hidden = !undo;
+}
+
+function resetToolStatus() {
+  toolStatusEl.hidden = true;
+  toolStatusEl.classList.remove("is-error");
+  toolStatusText.textContent = "";
+  toolUndoBtn.hidden = true;
+}
+
+function clearToolUndo() {
+  toolUndoState = null;
+}
+
+// 工具改写了整篇正文：重新渲染段落、同步字数与保存，光标与专注淡化回到未编辑状态
+function applyToolParagraphs(paragraphs) {
+  renderParagraphs(paragraphs);
+  updateCount();
+  clearActive();
+  editor.classList.remove("has-active");
+  hideCaret();
+  saveNow();
+}
+
+toolUndoBtn.addEventListener("click", () => {
+  if (!toolUndoState) return;
+  const state = toolUndoState;
+  toolUndoState = null;
+  titleInput.value = state.title;
+  applyToolParagraphs(state.paragraphs);
+  setToolStatus("已撤销，恢复为操作前的内容");
+  refreshFind({ resetIndex: false });
+});
+
+/* ---- 清理空行 ---- */
+
+function cleanBlankLines() {
+  const before = serialize();
+  let removed = 0;
+  const after = [];
+  before.forEach((paragraph) => {
+    if (paragraph === "") {
+      removed += 1;
+      return;
+    }
+    const kept = [];
+    paragraph.split("\n").forEach((line) => {
+      if (line.trim() === "") removed += 1;
+      else kept.push(line);
+    });
+    if (kept.length) after.push(kept.join("\n"));
+  });
+
+  // 整篇本来就是空的：没有可清理的内容
+  if (removed === 0 || (after.length === 0 && before.length === 1 && before[0] === "")) {
+    setToolStatus("没有需要清理的空行");
+    return;
+  }
+  toolUndoState = { paragraphs: before, title: titleInput.value };
+  applyToolParagraphs(after);
+  setToolStatus(`已清理 ${removed} 个空行`, { undo: true });
+  refreshFind({ resetIndex: true });
+}
+
+cleanBlankBtn.addEventListener("click", cleanBlankLines);
+
+/* ---- 清除段首空格（每段开头的半角 / 全角空格、Tab） ---- */
+
+const trimLeadBtn = document.getElementById("trimLeadBtn");
+
+function trimLeadingSpaces() {
+  const before = serialize();
+  let changed = 0;
+  const after = before.map((paragraph) => {
+    // 空白但不含换行：空格、Tab、全角空格（U+3000）等；段首若有换行保持不动
+    const trimmed = paragraph.replace(/^[^\S\n]+/, "");
+    if (trimmed !== paragraph) changed += 1;
+    return trimmed;
+  });
+  if (changed === 0) {
+    setToolStatus("没有需要清除的段首空格");
+    return;
+  }
+  toolUndoState = { paragraphs: before, title: titleInput.value };
+  applyToolParagraphs(after);
+  setToolStatus(`已清除 ${changed} 段的段首空格`, { undo: true });
+  refreshFind({ resetIndex: true });
+}
+
+trimLeadBtn.addEventListener("click", trimLeadingSpaces);
+
+/* ---- 正则替换 ---- */
+
+function runRegexReplace() {
+  const pattern = regexFindInput.value;
+  if (pattern === "") {
+    setToolStatus("请输入正则表达式", { error: true });
+    regexFindInput.focus();
+    return;
+  }
+  const flags = `g${regexIgnoreCase.checked ? "i" : ""}`;
+  let regex;
+  try {
+    regex = new RegExp(pattern, flags);
+  } catch (err) {
+    setToolStatus(`正则表达式有误：${err.message}`, { error: true });
+    regexFindInput.focus();
+    return;
+  }
+
+  const before = serialize();
+  let total = 0;
+  const after = before.map((paragraph) => {
+    regex.lastIndex = 0;
+    const matches = paragraph.match(regex);
+    if (!matches || matches.length === 0) return paragraph;
+    total += matches.length;
+    regex.lastIndex = 0;
+    return paragraph.replace(regex, regexReplaceInput.value);
+  });
+
+  if (total === 0) {
+    setToolStatus("没有匹配到任何内容");
+    return;
+  }
+  toolUndoState = { paragraphs: before, title: titleInput.value };
+  applyToolParagraphs(after);
+  setToolStatus(`已替换 ${total} 处`, { undo: true });
+  refreshFind({ resetIndex: true });
+}
+
+regexRunBtn.addEventListener("click", runRegexReplace);
+regexFindInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.isComposing) {
+    e.preventDefault();
+    runRegexReplace();
+  }
+});
+regexReplaceInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.isComposing) {
+    e.preventDefault();
+    runRegexReplace();
+  }
+});
+
+/* ---- 查找：按段落纯文本找匹配，再把字符区间映射回 DOM Range，用叠加色块高亮（不改正文 DOM） ---- */
+
+function collectBlockSegments(block) {
+  let text = "";
+  const segments = [];
+  const walk = (node) => {
+    if (node.nodeType === 3) {
+      segments.push({ node, start: text.length, end: text.length + node.textContent.length });
+      text += node.textContent;
+    } else if (node.nodeName === "BR") {
+      text += "\n";
+    } else {
+      node.childNodes.forEach(walk);
+    }
+  };
+  walk(block);
+  return { text, segments };
+}
+
+function pointForOffset(segments, offset, preferEnd) {
+  if (!segments.length) return null;
+  if (preferEnd) {
+    for (let i = segments.length - 1; i >= 0; i--) {
+      const s = segments[i];
+      if (offset > s.start && offset <= s.end) return { node: s.node, offset: offset - s.start };
+    }
+    for (const s of segments) {
+      if (s.start >= offset) return { node: s.node, offset: 0 };
+    }
+    const last = segments[segments.length - 1];
+    return { node: last.node, offset: last.end - last.start };
+  }
+  for (const s of segments) {
+    if (offset >= s.start && offset < s.end) return { node: s.node, offset: offset - s.start };
+  }
+  for (let i = segments.length - 1; i >= 0; i--) {
+    const s = segments[i];
+    if (offset <= s.end) return { node: s.node, offset: Math.min(s.end - s.start, Math.max(0, offset - s.start)) };
+  }
+  return { node: segments[0].node, offset: 0 };
+}
+
+function computeFindMatches(query) {
+  const needle = query.toLowerCase();
+  const results = [];
+  if (!needle) return results;
+  const sheetRect = sheetEl.getBoundingClientRect();
+
+  for (const block of editor.children) {
+    const { text, segments } = collectBlockSegments(block);
+    if (!segments.length) continue;
+    // 正文里的不间断空格在显示上等同于普通空格，查找时统一按普通空格比对
+    const haystack = text.replace(/\u00a0/g, " ").toLowerCase();
+    let from = 0;
+    while (from <= haystack.length - needle.length) {
+      const idx = haystack.indexOf(needle, from);
+      if (idx < 0) break;
+      const startPt = pointForOffset(segments, idx, false);
+      const endPt = pointForOffset(segments, idx + needle.length, true);
+      if (startPt && endPt) {
+        const range = document.createRange();
+        try {
+          range.setStart(startPt.node, startPt.offset);
+          range.setEnd(endPt.node, endPt.offset);
+        } catch {
+          from = idx + needle.length;
+          continue;
+        }
+        const rects = [...range.getClientRects()]
+          .filter((r) => r.width > 0.5 && r.height > 0)
+          .map((r) => ({ x: r.left - sheetRect.left, y: r.top - sheetRect.top, w: r.width, h: r.height }));
+        if (rects.length) results.push({ rects });
+      }
+      from = idx + needle.length;
+    }
+  }
+  return results;
+}
+
+function renderFindHits() {
+  const total = findMatches.length;
+  const frag = document.createDocumentFragment();
+  const drawn = [];
+  if (total) {
+    const limit = Math.min(total, MAX_FIND_HITS);
+    for (let i = 0; i < limit; i++) drawn.push(i);
+    if (findActive >= limit) drawn.push(findActive);
+  }
+  drawn.forEach((i) => {
+    const active = i === findActive;
+    findMatches[i].rects.forEach((r) => {
+      const hit = document.createElement("div");
+      hit.className = active ? "find-hit is-active" : "find-hit";
+      hit.style.transform = `translate3d(${r.x.toFixed(1)}px, ${r.y.toFixed(1)}px, 0)`;
+      hit.style.width = `${r.w.toFixed(1)}px`;
+      hit.style.height = `${r.h.toFixed(1)}px`;
+      frag.appendChild(hit);
+    });
+  });
+  findLayer.replaceChildren(frag);
+}
+
+function updateFindCount() {
+  const total = findMatches.length;
+  const hasQuery = findInput.value.trim() !== "";
+  const text = !hasQuery ? "0 / 0" : total ? `${findActive + 1} / ${total}` : "无结果";
+  findCountEl.textContent = text;
+  if (findbarShown) findbarCount.textContent = total ? `${findActive + 1} / ${total}` : "0 / 0";
+}
+
+function refreshFind({ resetIndex = false } = {}) {
+  const query = findInput.value;
+  findMatches = query.trim() ? computeFindMatches(query) : [];
+  if (resetIndex) findActive = 0;
+  else findActive = Math.min(findActive, Math.max(0, findMatches.length - 1));
+  renderFindHits();
+  updateFindCount();
+  if (findbarShown) {
+    if (!query.trim() || findMatches.length === 0) hideFindbar();
+    else findbarQuery.textContent = `查找「${query}」`;
+  }
+}
+
+function scrollToFindActive() {
+  const match = findMatches[findActive];
+  if (!match || !match.rects.length) return;
+  const sheetTop = sheetEl.getBoundingClientRect().top;
+  const y = sheetTop + match.rects[0].y;
+  const h = match.rects[0].h;
+  const topBand = window.innerHeight * 0.18;
+  const bottomBand = window.innerHeight * 0.72;
+  if (y >= topBand && y + h <= bottomBand) return;
+  const targetY = Math.max(0, window.scrollY + y + h / 2 - window.innerHeight * 0.4);
+  window.scrollTo({ top: targetY, behavior: reducedMotion ? "auto" : "smooth" });
+}
+
+function goToFind(step) {
+  if (!findMatches.length) return;
+  findActive = (findActive + step + findMatches.length) % findMatches.length;
+  renderFindHits();
+  updateFindCount();
+  scrollToFindActive();
+}
+
+function hideFindbar() {
+  findbarShown = false;
+  findbar.hidden = true;
+  findbar.classList.remove("is-closing");
+}
+
+function clearFind() {
+  findMatches = [];
+  findActive = 0;
+  findLayer.replaceChildren();
+  findInput.value = "";
+  findCountEl.textContent = "0 / 0";
+  hideFindbar();
+}
+
+// 弹窗关闭后，如果查找词有命中：保留正文高亮，并在底部显示查找条方便对照
+function showFindbarIfNeeded() {
+  if (!panel.hidden) return;
+  const query = findInput.value;
+  if (!query.trim() || findMatches.length === 0) {
+    hideFindbar();
+    return;
+  }
+  findbarShown = true;
+  findbar.hidden = false;
+  findbar.classList.remove("is-closing");
+  findbarQuery.textContent = `查找「${query}」`;
+  updateFindCount();
+  scrollToFindActive();
+}
+
+findInput.addEventListener("input", () => {
+  refreshFind({ resetIndex: true });
+  if (!panel.hidden) scrollToFindActive();
+});
+
+findInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.isComposing) {
+    e.preventDefault();
+    if (findMatches.length) goToFind(e.shiftKey ? -1 : 1);
+  }
+});
+
+findPrevBtn.addEventListener("click", () => goToFind(-1));
+findNextBtn.addEventListener("click", () => goToFind(1));
+findbarPrev.addEventListener("click", () => goToFind(-1));
+findbarNext.addEventListener("click", () => goToFind(1));
+findbarClose.addEventListener("click", clearFind);
+
+// 正文变化（打字、撤销、新建一页等）时，查找高亮跟随更新
+editor.addEventListener("input", () => {
+  if (findInput.value.trim()) refreshFind({ resetIndex: false });
+});
+
+/* ---------- 初始化 ---------- */
+
+window.addEventListener("beforeunload", saveNow);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") saveNow();
+});
+
+// 另一个标签页保存了新内容：本页没有未保存的修改、光标也不在编辑区 / 标题里时，跟随更新，
+// 避免之后用旧内容把新内容覆盖掉
+window.addEventListener("storage", (e) => {
+  if (e.key !== DOC_KEY || e.newValue == null) return;
+  if (dirty) return;
+  const active = document.activeElement;
+  if (active === editor || active === titleInput) return;
+  loadDocument();
+  updateCount();
+});
+
+// 布局变化（窗口缩放导致换行、字体加载完成、字号 / 字体切换）后重新定位光标，不带过渡
+let caretLayoutRaf = 0;
+function scheduleCaretReposition() {
+  if (caretLayoutRaf) return;
+  caretLayoutRaf = requestAnimationFrame(() => {
+    caretLayoutRaf = 0;
+    refreshCaret(false);
+    updateSegThumbs(false);
+  });
+}
+
+window.addEventListener("resize", scheduleCaretReposition);
+if (typeof ResizeObserver === "function") {
+  const layoutObserver = new ResizeObserver(scheduleCaretReposition);
+  layoutObserver.observe(editor);
+  // 面板打开 / 字体加载完成时按钮尺寸可能变化：重新对齐滑块（不带过渡）
+  segGroups.forEach((group) => layoutObserver.observe(group));
+}
+if (document.fonts && typeof document.fonts.addEventListener === "function") {
+  document.fonts.addEventListener("loadingdone", scheduleCaretReposition);
+}
+
+applySettings();
+loadDocument();
+updateCount();
+updateSegThumbs(false);

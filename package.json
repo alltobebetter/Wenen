@@ -1,0 +1,14 @@
+{
+  "name": "wenen",
+  "version": "0.1.0",
+  "private": true,
+  "description": "纸上 — 一个只有写作的、安静舒适的文本编辑应用",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  }
+}
