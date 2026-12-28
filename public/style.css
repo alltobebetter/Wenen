@@ -1060,6 +1060,14 @@ html.modal-open body {
   text-overflow: ellipsis;
 }
 
+.about-version {
+  flex: none;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- 文本工具（清理空行 / 查找 / 正则替换） ---------- */
 
 /* 每件工具是扁平行（与设置行同款语言）：发丝线分隔，不套外框 */

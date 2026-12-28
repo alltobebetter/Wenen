@@ -183,6 +183,23 @@
             </svg>
             <span data-i18n="file">文件</span>
           </button>
+          <button
+            class="panel-tab"
+            type="button"
+            role="tab"
+            id="tab-about"
+            data-panel-tab="about"
+            aria-controls="pane-about"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 16v-4" />
+              <path d="M12 8h.01" />
+            </svg>
+            <span data-i18n="about">关于</span>
+          </button>
           <p class="panel-nav-note" data-i18n="navNote">文字会自动保存在这台设备上。</p>
         </nav>
 
@@ -461,6 +478,34 @@
                 <input id="importFile" type="file" accept=".txt,.md,text/plain,text/markdown" hidden />
               </div>
               <div class="history-list" id="historyList" hidden></div>
+            </section>
+
+            <section
+              class="pane"
+              id="pane-about"
+              role="tabpanel"
+              aria-labelledby="tab-about"
+              data-panel-pane="about"
+              hidden
+            >
+              <div class="pane-head">
+                <h3 class="pane-title" data-i18n="about">关于</h3>
+                <p class="pane-desc" data-i18n="aboutDesc">一页暖纸，一个人写字。除此之外，没有工具栏。</p>
+              </div>
+
+              <div class="setting">
+                <div class="setting-text">
+                  <span class="row-label" data-i18n="versionLabel">版本</span>
+                  <p class="setting-hint" data-i18n="versionHint">纸上 Wenen</p>
+                </div>
+                <span class="about-version">v0.1.0</span>
+              </div>
+              <div class="setting">
+                <div class="setting-text">
+                  <span class="row-label" data-i18n="storageLabel">保存在本机</span>
+                  <p class="setting-hint" data-i18n="storageHint">文字只保存在这台设备的浏览器里，不上传任何地方。</p>
+                </div>
+              </div>
             </section>
           </div>
 
