@@ -89,6 +89,17 @@ html.custom-scrollbar::-webkit-scrollbar {
   background: color-mix(in srgb, var(--ink) 55%, transparent);
 }
 
+/* 命中区扩到整个 16px gutter 并贴齐屏幕右缘：视觉拇指不变，鼠标甩到最右缘也能抓到
+   （VS Code 轨道/拇指分离模型；拇指右缘距屏幕 3px 的那条缝原本点不到） */
+.scrollbar-thumb::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: -7px;
+  right: -3px;
+}
+
 .scrollbar-overlay.is-dragging .scrollbar-thumb {
   background: color-mix(in srgb, var(--ink) 62%, transparent);
 }
