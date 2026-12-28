@@ -985,14 +985,6 @@ html.modal-open body {
   background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 
-.panel-note {
-  margin: 14px 2px 0;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--faint);
-  letter-spacing: 0.04em;
-}
-
 /* ---------- 文本工具（清理空行 / 查找 / 正则替换） ---------- */
 
 /* 每件工具是扁平行（与设置行同款语言）：发丝线分隔，不套外框 */

@@ -1335,24 +1335,17 @@ const newPageBtn = document.getElementById("newPageBtn");
 let confirmingNewPage = false;
 let confirmTimer = null;
 
-// 按钮内含图标与说明，确认文案只替换标题那一层
-function setNewPageLabel(text) {
-  const title = newPageBtn.querySelector(".action-title");
-  if (title) title.textContent = text;
-  else newPageBtn.textContent = text;
-}
-
 function resetNewPageConfirm() {
   clearTimeout(confirmTimer);
   confirmingNewPage = false;
-  setNewPageLabel("新建");
+  newPageBtn.textContent = "新建";
   newPageBtn.classList.remove("is-confirming");
 }
 
 newPageBtn.addEventListener("click", () => {
   if (!confirmingNewPage) {
     confirmingNewPage = true;
-    setNewPageLabel("确认清空");
+    newPageBtn.textContent = "确认清空";
     newPageBtn.classList.add("is-confirming");
     confirmTimer = setTimeout(resetNewPageConfirm, 2800);
     return;
@@ -1381,7 +1374,7 @@ const findNextBtn = document.getElementById("findNext");
 const cleanBlankBtn = document.getElementById("cleanBlankBtn");
 const regexFindInput = document.getElementById("regexFind");
 const regexReplaceInput = document.getElementById("regexReplace");
-const regexIgnoreCase = document.getElementById("regexIgnoreCase");
+const regexCaseSwitch = document.getElementById("regexIgnoreCase");
 const regexRunBtn = document.getElementById("regexRun");
 const toolStatusEl = document.getElementById("toolStatus");
 const toolStatusText = document.getElementById("toolStatusText");
@@ -1505,7 +1498,7 @@ function runRegexReplace() {
     regexFindInput.focus();
     return;
   }
-  const flags = `g${regexIgnoreCase.getAttribute("aria-checked") === "true" ? "i" : ""}`;
+  const flags = `g${regexCaseSwitch.getAttribute("aria-checked") === "true" ? "i" : ""}`;
   let regex;
   try {
     regex = new RegExp(pattern, flags);
@@ -1539,10 +1532,10 @@ function runRegexReplace() {
 regexRunBtn.addEventListener("click", runRegexReplace);
 
 // 忽略大小写开关：即时切换状态（圆点滑动由 CSS 负责）
-regexIgnoreCase.addEventListener("click", () => {
-  const on = regexIgnoreCase.getAttribute("aria-checked") !== "true";
-  regexIgnoreCase.setAttribute("aria-checked", String(on));
-  regexIgnoreCase.classList.toggle("is-on", on);
+regexCaseSwitch.addEventListener("click", () => {
+  const on = regexCaseSwitch.getAttribute("aria-checked") !== "true";
+  regexCaseSwitch.setAttribute("aria-checked", String(on));
+  regexCaseSwitch.classList.toggle("is-on", on);
 });
 regexFindInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.isComposing) {
