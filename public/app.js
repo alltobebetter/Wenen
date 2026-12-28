@@ -33,7 +33,13 @@ const SEED_PARAGRAPHS = [
   "愿这页纸安静、柔软，陪你写完想写的一切。",
 ];
 
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+let reducedMotion = motionQuery.matches;
+// 系统设置中途变更时实时跟随（恢复原生光标 / 关平滑滚动等由 applySettings 生效）
+motionQuery.addEventListener?.("change", (e) => {
+  reducedMotion = e.matches;
+  applySettings();
+});
 
 /* ---------- 设置 ---------- */
 
@@ -846,7 +852,8 @@ editor.addEventListener("input", (e) => {
 editor.addEventListener("keydown", (e) => {
   if (e.isComposing || e.keyCode === 229) return;
 
-  if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+  // Tab 交给浏览器正常移焦（到 HUD「设置」）；需要全角缩进时用 Ctrl+]
+  if ((e.ctrlKey || e.metaKey) && e.key === "]") {
     e.preventDefault();
     insertPlainText("　");
     return;

@@ -213,7 +213,7 @@
                 </div>
                 <div class="segmented" role="group" aria-label="字号">
                   <button id="sizeDown" aria-label="减小字号">A−</button>
-                  <span class="size-value" id="sizeValue">20</span>
+                  <span class="size-value" id="sizeValue" aria-live="polite">20</span>
                   <button id="sizeUp" aria-label="增大字号">A+</button>
                 </div>
               </div>
@@ -321,7 +321,6 @@
                       id="findInput"
                       class="tool-input"
                       type="text"
-                      placeholder="输入要查找的文字"
                       autocomplete="off"
                       spellcheck="false"
                       aria-label="查找内容"
@@ -337,7 +336,7 @@
                 <div class="tool-head">
                   <div>
                     <div class="tool-name">正则替换</div>
-                    <p class="tool-desc">用正则表达式匹配并替换，替换内容里可用 $1、$2 引用分组。</p>
+                    <p class="tool-desc">如 \s+$ 匹配行尾空白；留空表示删除匹配，可用 $1、$2 引用分组。</p>
                   </div>
                 </div>
                 <div class="tool-row">
@@ -346,7 +345,7 @@
                       id="regexFind"
                       class="tool-input"
                       type="text"
-                      placeholder="正则表达式，如：\\s+$"
+                      placeholder="\s+$"
                       autocomplete="off"
                       spellcheck="false"
                       aria-label="正则表达式"
@@ -357,7 +356,6 @@
                       id="regexReplace"
                       class="tool-input"
                       type="text"
-                      placeholder="替换为"
                       autocomplete="off"
                       spellcheck="false"
                       aria-label="替换为"

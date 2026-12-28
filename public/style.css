@@ -61,6 +61,17 @@ html:has(> body[data-theme="night"]):focus-within {
   scrollbar-color: rgba(233, 223, 198, 0.3) transparent;
 }
 
+/* 无 hover 的触屏设备：滚动条常显细条，否则永远没有滚动提示 */
+@media (hover: none) {
+  html {
+    scrollbar-color: rgba(122, 102, 66, 0.35) transparent;
+  }
+
+  html:has(> body[data-theme="night"]) {
+    scrollbar-color: rgba(233, 223, 198, 0.3) transparent;
+  }
+}
+
 body {
   --bg: #f7f4ed;
   --glow: rgba(255, 255, 255, 0.55);
@@ -161,8 +172,8 @@ button {
 
 button:focus-visible,
 input:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
-  outline-offset: 3px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* ---------- 居中文字栏（无容器、无描边、无阴影） ---------- */
@@ -412,15 +423,15 @@ input:focus-visible {
 /* 专注：写法中的段落清晰，其余淡化；紧邻的上一段稍清晰一些。
    必须存在 active 时才淡化——找不到当前段落时绝不整页变淡 */
 .paper[data-focus="on"] .editor.is-focused.has-active > *:not(.active) {
-  opacity: 0.5;
+  opacity: 0.74;
 }
 
 .paper[data-focus="on"] .editor.is-focused.has-active > *.prev {
-  opacity: 0.75;
+  opacity: 0.87;
 }
 
 .editor[data-empty="true"]::before {
-  content: "开始写，想什么就写什么。";
+  content: "开始写，想什么就写什么";
   position: absolute;
   left: 0;
   top: 0;
@@ -475,8 +486,8 @@ input:focus-visible {
   position: relative;
   /* 扩大可点区域（约 32px 高），视觉字面不变 */
   min-width: 44px;
-  min-height: 32px;
-  margin: -6px 0;
+  min-height: 40px;
+  margin: -10px 0;
   padding: 4px 6px;
   display: inline-flex;
   align-items: center;
@@ -640,8 +651,8 @@ html.modal-open body {
 }
 
 .panel-close {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
   border-radius: 999px;
@@ -693,7 +704,7 @@ html.modal-open body {
   align-items: center;
   gap: 11px;
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   padding: 9px 14px;
   border: 0;
   border-radius: 999px;
@@ -715,7 +726,7 @@ html.modal-open body {
 }
 
 .panel-tab:hover {
-  background: color-mix(in srgb, var(--ink) 5.5%, transparent);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
   color: var(--ink);
 }
 
@@ -729,7 +740,7 @@ html.modal-open body {
 
 /* 选中态：只用淡底 + 字重区分，不加任何指示条 / 边框 */
 .panel-tab.is-on {
-  background: color-mix(in srgb, var(--ink) 7.5%, transparent);
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
   color: var(--ink);
   font-weight: 600;
 }
@@ -833,17 +844,17 @@ html.modal-open body {
 }
 
 .row-label {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.22em;
-  color: var(--faint);
+  color: var(--ink-soft);
 }
 
 .setting-hint {
   margin: 4px 0 0;
   font-size: 12px;
   line-height: 1.55;
-  color: var(--ink-soft);
+  color: var(--faint);
 }
 
 .segmented {
@@ -865,7 +876,7 @@ html.modal-open body {
   top: 0;
   border-radius: 999px;
   /* 选中块只是一层淡墨，不描边、不投影 */
-  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
   border: 0;
   box-shadow: none;
   opacity: 0;
@@ -888,7 +899,7 @@ html.modal-open body {
 .segmented button {
   position: relative;
   z-index: 1;
-  min-height: 32px;
+  min-height: 38px;
   padding: 6px 14px;
   display: inline-flex;
   align-items: center;
@@ -903,7 +914,7 @@ html.modal-open body {
 }
 
 .segmented button:hover:not(:disabled):not(.is-on) {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
   color: var(--ink);
 }
 
@@ -918,6 +929,11 @@ html.modal-open body {
 
 .segmented button.is-on {
   color: var(--ink);
+}
+
+/* 分段钮间距仅 2px，焦点环改内嵌避免侵入邻钮 */
+.segmented button:focus-visible {
+  outline-offset: -2px;
 }
 
 .size-value {
@@ -1083,21 +1099,28 @@ html.modal-open body {
 
 .tool-input::placeholder {
   color: var(--faint);
-  font-style: italic;
+  font-style: normal;
+  font-weight: 400;
+  opacity: 1;
 }
 
-.tool-input:focus,
+.tool-input:focus {
+  outline: none;
+  background: transparent;
+}
+
 .tool-input:focus-visible {
   outline: none;
   background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 /* 正则输入框与普通输入同用全局字体，不再单独等宽（占位符中文原先在等宽回退里明显异样） */
 
 .tool-step {
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
   border: 0;
@@ -1133,8 +1156,8 @@ html.modal-open body {
 /* 文字按钮：无边框无底色，悬停才泛一层淡墨 */
 .tool-run {
   flex: none;
-  height: 34px;
-  padding: 0 12px;
+  min-height: 40px;
+  padding: 0 14px;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -1178,8 +1201,8 @@ html.modal-open body {
 .tool-switch-track {
   flex: none;
   position: relative;
-  width: 36px;
-  height: 21px;
+  width: 44px;
+  height: 26px;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent);
   background: transparent;
@@ -1193,8 +1216,8 @@ html.modal-open body {
   position: absolute;
   top: 50%;
   left: 2px;
-  width: 15px;
-  height: 15px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: var(--ink-soft);
   transform: translateY(-50%);
@@ -1210,7 +1233,7 @@ html.modal-open body {
 
 .tool-switch.is-on .tool-switch-knob {
   background: var(--bg);
-  transform: translateY(-50%) translateX(15px);
+  transform: translateY(-50%) translateX(20px);
 }
 
 .tool-switch:active .tool-switch-track {
@@ -1365,8 +1388,8 @@ html.modal-open body {
 
 .findbar-btn {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
   border-radius: 999px;
@@ -1445,7 +1468,7 @@ html.theme-switching *::after {
   .panel-tab {
     flex: none;
     width: auto;
-    min-height: 36px;
+    min-height: 40px;
     padding: 7px 14px;
     border-radius: 999px;
   }
@@ -1466,6 +1489,11 @@ html.theme-switching *::after {
 
   .setting {
     flex-wrap: wrap;
+  }
+
+  /* 移动端输入保持 16px，避免 iOS 聚焦自动放大跳版 */
+  .tool-input {
+    font-size: 16px;
   }
 
   .panel-head {
