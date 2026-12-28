@@ -1146,10 +1146,7 @@ html.modal-open body {
   background: transparent;
 }
 
-.tool-code {
-  font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  font-size: 12.5px;
-}
+/* 正则输入框与普通输入同用全局字体，不再单独等宽（占位符中文原先在等宽回退里明显异样） */
 
 .tool-step {
   flex: none;
