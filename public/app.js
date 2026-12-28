@@ -1054,6 +1054,42 @@ function updateSegThumbs(animate = false) {
   });
 }
 
+/* ---------- 弹窗分类切换：左导航 ↔ 右面板（仅切换显示，控件与逻辑不变） ---------- */
+
+const panelTabs = [...document.querySelectorAll("[data-panel-tab]")];
+const panelPanes = [...document.querySelectorAll("[data-panel-pane]")];
+
+function activatePanelPane(name, { focus = false } = {}) {
+  const tab = panelTabs.find((t) => t.dataset.panelTab === name);
+  if (!tab) return;
+  panelTabs.forEach((t) => {
+    const on = t === tab;
+    t.classList.toggle("is-on", on);
+    t.setAttribute("aria-selected", String(on));
+    t.tabIndex = on ? 0 : -1;
+  });
+  panelPanes.forEach((pane) => {
+    pane.hidden = pane.dataset.panelPane !== name;
+  });
+  // 面板从隐藏切回可见后，分段滑块需先无过渡地对齐到选中项（隐藏时量不到尺寸）
+  requestAnimationFrame(() => updateSegThumbs(false));
+  if (focus) tab.focus();
+}
+
+panelTabs.forEach((tab, index) => {
+  tab.addEventListener("click", () => activatePanelPane(tab.dataset.panelTab));
+  tab.addEventListener("keydown", (e) => {
+    let next = null;
+    if (e.key === "ArrowDown" || e.key === "ArrowRight") next = (index + 1) % panelTabs.length;
+    else if (e.key === "ArrowUp" || e.key === "ArrowLeft") next = (index - 1 + panelTabs.length) % panelTabs.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = panelTabs.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    activatePanelPane(panelTabs[next].dataset.panelTab, { focus: true });
+  });
+});
+
 /* 主题切换用 View Transitions API 做一次整页交叉淡化（约 280ms，Material 的 fade-through 思路：
    旧画面淡出、新画面淡入，避免十几种颜色各自以不同速度渐变而显得零碎）。
    切换期间暂停各元素自带的颜色过渡，否则新快照会拍到过渡起点（旧颜色）。
@@ -1277,17 +1313,24 @@ const newPageBtn = document.getElementById("newPageBtn");
 let confirmingNewPage = false;
 let confirmTimer = null;
 
+// 按钮内含图标与说明，确认文案只替换标题那一层
+function setNewPageLabel(text) {
+  const title = newPageBtn.querySelector(".action-title");
+  if (title) title.textContent = text;
+  else newPageBtn.textContent = text;
+}
+
 function resetNewPageConfirm() {
   clearTimeout(confirmTimer);
   confirmingNewPage = false;
-  newPageBtn.textContent = "新建一页";
+  setNewPageLabel("新建一页");
   newPageBtn.classList.remove("is-confirming");
 }
 
 newPageBtn.addEventListener("click", () => {
   if (!confirmingNewPage) {
     confirmingNewPage = true;
-    newPageBtn.textContent = "再点一次清空本页";
+    setNewPageLabel("再点一次清空本页");
     newPageBtn.classList.add("is-confirming");
     confirmTimer = setTimeout(resetNewPageConfirm, 2800);
     return;
