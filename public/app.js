@@ -1257,6 +1257,7 @@ function openPanel() {
   const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
   document.documentElement.style.setProperty("--modal-sbw", `${Math.max(0, scrollbarWidth)}px`);
   document.documentElement.classList.add("modal-open");
+  updateCustomScrollbar();
   panel.hidden = false;
   modalBackdrop.hidden = false;
   panelToggle.setAttribute("aria-expanded", "true");
@@ -1287,6 +1288,7 @@ function closePanel({ restoreFocus = false } = {}) {
     panel.classList.remove("is-closing");
     modalBackdrop.classList.remove("is-closing");
     document.documentElement.classList.remove("modal-open");
+    updateCustomScrollbar();
     showFindbarIfNeeded();
   };
   clearTimeout(panelCloseTimer);
@@ -1956,6 +1958,114 @@ findbarClose.addEventListener("click", clearFind);
 editor.addEventListener("input", () => {
   if (findInput.value.trim()) refreshFind({ resetIndex: false });
 });
+
+/* ---------- 自定义全局滚动条（overlay 拇指，不占布局空间；就绪后才隐藏原生条） ---------- */
+
+const scrollbarOverlay = document.getElementById("scrollbarOverlay");
+const scrollbarThumb = document.getElementById("scrollbarThumb");
+let scrollbarHideTimer = null;
+let scrollbarDrag = null;
+
+function scrollbarMetrics() {
+  const viewportH = window.innerHeight;
+  const scrollH = document.documentElement.scrollHeight;
+  const maxScroll = scrollH - viewportH;
+  const trackH = viewportH - 6;
+  const thumbH = maxScroll > 0 ? Math.min(trackH, Math.max(32, (trackH * viewportH) / scrollH)) : 0;
+  return { maxScroll, trackH, thumbH };
+}
+
+function updateCustomScrollbar() {
+  if (!scrollbarOverlay || !scrollbarThumb) return;
+  const m = scrollbarMetrics();
+  const modalOpen = document.documentElement.classList.contains("modal-open");
+  if (m.maxScroll <= 4 || modalOpen) {
+    scrollbarOverlay.classList.remove("is-visible");
+    return;
+  }
+  const travel = Math.max(0, m.trackH - m.thumbH);
+  const y = 3 + (window.scrollY / m.maxScroll) * travel;
+  scrollbarThumb.style.height = `${m.thumbH}px`;
+  scrollbarThumb.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
+}
+
+function showCustomScrollbar() {
+  if (!scrollbarOverlay) return;
+  updateCustomScrollbar();
+  const m = scrollbarMetrics();
+  if (m.maxScroll <= 4 || document.documentElement.classList.contains("modal-open")) return;
+  scrollbarOverlay.classList.add("is-visible");
+  clearTimeout(scrollbarHideTimer);
+  if (!scrollbarDrag) {
+    scrollbarHideTimer = setTimeout(() => scrollbarOverlay.classList.remove("is-visible"), 1100);
+  }
+}
+
+scrollbarThumb?.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  const m = scrollbarMetrics();
+  if (m.maxScroll <= 0) return;
+  e.preventDefault();
+  try {
+    scrollbarThumb.setPointerCapture(e.pointerId);
+  } catch {
+    /* 合成指针等无捕获场景下忽略，拖动仍由后续 move 跟随 */
+  }
+  scrollbarDrag = {
+    id: e.pointerId,
+    startY: e.clientY,
+    startScroll: window.scrollY,
+    travel: Math.max(0, m.trackH - m.thumbH),
+    maxScroll: m.maxScroll,
+  };
+  scrollbarOverlay.classList.add("is-visible", "is-dragging");
+  clearTimeout(scrollbarHideTimer);
+});
+
+scrollbarThumb?.addEventListener("pointermove", (e) => {
+  if (!scrollbarDrag || e.pointerId !== scrollbarDrag.id || scrollbarDrag.travel <= 0) return;
+  const top = scrollbarDrag.startScroll + ((e.clientY - scrollbarDrag.startY) * scrollbarDrag.maxScroll) / scrollbarDrag.travel;
+  window.scrollTo({ top, behavior: "auto" });
+});
+
+function endScrollbarDrag(e) {
+  if (!scrollbarDrag || e.pointerId !== scrollbarDrag.id) return;
+  scrollbarDrag = null;
+  scrollbarOverlay.classList.remove("is-dragging");
+  showCustomScrollbar();
+}
+
+scrollbarThumb?.addEventListener("pointerup", endScrollbarDrag);
+scrollbarThumb?.addEventListener("pointercancel", endScrollbarDrag);
+window.addEventListener("scroll", showCustomScrollbar, { passive: true });
+window.addEventListener(
+  "pointermove",
+  (e) => {
+    if (!scrollbarDrag && e.clientX >= window.innerWidth - 16) showCustomScrollbar();
+  },
+  { passive: true }
+);
+window.addEventListener("resize", () => {
+  updateCustomScrollbar();
+  if (scrollbarOverlay?.classList.contains("is-visible")) showCustomScrollbar();
+});
+if (typeof ResizeObserver === "function") {
+  new ResizeObserver(() => updateCustomScrollbar()).observe(sheetEl);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") updateCustomScrollbar();
+});
+
+// 精细指针（鼠标）且非强制色模式时启用自定义条；触屏保留系统 overlay 条
+if (
+  scrollbarOverlay &&
+  scrollbarThumb &&
+  window.matchMedia("(any-pointer: fine)").matches &&
+  !window.matchMedia("(forced-colors: active)").matches
+) {
+  document.documentElement.classList.add("custom-scrollbar");
+  updateCustomScrollbar();
+}
 
 /* ---------- 初始化 ---------- */
 

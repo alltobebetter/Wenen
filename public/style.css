@@ -42,34 +42,58 @@ body[data-font="wenkai"] {
   box-sizing: border-box;
 }
 
-html {
-  /* 页面滚动条默认隐身（overlay 式），仅悬停 / 键盘聚焦时现形 */
-  scrollbar-color: transparent transparent;
+/* 自定义 overlay 滚动条就绪后才隐藏原生条（JS 加 .custom-scrollbar）：
+   原生条出现会占布局宽度挤压版心，自定义拇指浮在内容上、不占空间；
+   JS 失败或触屏设备仍保留原生条兜底 */
+html.custom-scrollbar {
+  scrollbar-width: none;
 }
 
-html:hover,
-html:focus-within {
-  scrollbar-color: rgba(122, 102, 66, 0.35) transparent;
+html.custom-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
-html:has(> body[data-theme="night"]) {
-  scrollbar-color: transparent transparent;
+.scrollbar-overlay {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 16px;
+  height: 100dvh;
+  z-index: 24;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
 }
 
-html:has(> body[data-theme="night"]):hover,
-html:has(> body[data-theme="night"]):focus-within {
-  scrollbar-color: rgba(233, 223, 198, 0.3) transparent;
+.scrollbar-overlay.is-visible {
+  opacity: 1;
+  transition-duration: 0.12s;
 }
 
-/* 无 hover 的触屏设备：滚动条常显细条，否则永远没有滚动提示 */
-@media (hover: none) {
-  html {
-    scrollbar-color: rgba(122, 102, 66, 0.35) transparent;
-  }
+.scrollbar-thumb {
+  position: absolute;
+  top: 0;
+  right: 3px;
+  width: 5px;
+  height: 40px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 38%, transparent);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  transition:
+    width 0.15s var(--ease-out),
+    background-color 0.15s ease;
+}
 
-  html:has(> body[data-theme="night"]) {
-    scrollbar-color: rgba(233, 223, 198, 0.3) transparent;
-  }
+.scrollbar-thumb:hover {
+  width: 8px;
+  background: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+
+.scrollbar-overlay.is-dragging .scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink) 62%, transparent);
+  cursor: grabbing;
 }
 
 body {
@@ -1576,6 +1600,7 @@ html.theme-switching *::after {
   .modal-backdrop,
   .findbar,
   .caret-layer,
+  .scrollbar-overlay,
   .find-layer,
   .editor[data-empty="true"]::before {
     display: none !important;
