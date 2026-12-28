@@ -26,7 +26,6 @@
   color-scheme: light;
   --ease-in-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 body[data-theme="night"] {
@@ -97,7 +96,6 @@ html.custom-scrollbar::-webkit-scrollbar {
 body {
   --bg: #f7f4ed;
   --glow: rgba(255, 255, 255, 0.55);
-  --surface: #fefcf7;
   --ink: #29261f;
   --ink-soft: #665f50;
   /* 次要文字（面板标签、占位符、HUD）实测对纸面 ≥ 4.5:1（WCAG 1.4.3） */
@@ -160,7 +158,6 @@ body::after {
 body[data-theme="night"] {
   --bg: #161310;
   --glow: rgba(255, 214, 150, 0.045);
-  --surface: #26221b;
   --ink: #e9dfc6;
   --ink-soft: #b3a88f;
   --faint: #978d76;
@@ -909,9 +906,7 @@ html.modal-open body {
     width 0.34s var(--ease-out),
     height 0.34s var(--ease-out),
     opacity 0.2s ease,
-    background-color 0.3s ease,
-    border-color 0.3s ease,
-    box-shadow 0.3s ease;
+    background-color 0.3s ease;
 }
 
 .seg-thumb.is-instant {
@@ -1160,7 +1155,6 @@ html.modal-open body {
 .tool-input:focus,
 .tool-input:focus-visible {
   outline: none;
-  background: transparent;
 }
 
 /* 正则输入框与普通输入同用全局字体，不再单独等宽（占位符中文原先在等宽回退里明显异样） */
@@ -1392,10 +1386,6 @@ html.modal-open body {
   display: none;
 }
 
-.findbar.is-closing {
-  animation: findbar-out 0.16s ease both;
-}
-
 @keyframes findbar-in {
   from {
     opacity: 0;
@@ -1404,17 +1394,6 @@ html.modal-open body {
   to {
     opacity: 1;
     transform: translate(-50%, 0);
-  }
-}
-
-@keyframes findbar-out {
-  from {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-  to {
-    opacity: 0;
-    transform: translate(-50%, 4px);
   }
 }
 
@@ -1583,7 +1562,6 @@ html.theme-switching *::after {
     --ink: #1f1c16;
     --ink-soft: #4a463c;
     --faint: #6e685b;
-    --surface: #fff;
     --hairline: rgba(74, 62, 38, 0.16);
     --hairline-strong: rgba(74, 62, 38, 0.3);
     background: #fff;
@@ -1614,9 +1592,7 @@ html.theme-switching *::after {
     animation: none;
   }
 
-  .paper[data-focus="on"] .editor.is-focused > *,
-  .paper[data-focus="on"] .editor.is-focused.has-active > *:not(.active),
-  .paper[data-focus="on"] .editor.is-focused > *.prev {
+  .paper[data-focus="on"] .editor.is-focused > * {
     opacity: 1 !important;
   }
 }

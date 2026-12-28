@@ -36,8 +36,15 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(event.request)
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+        if (res.ok) {
+          const copy = res.clone();
+          caches
+            .open(CACHE)
+            .then((cache) => cache.put(event.request, copy))
+            .catch(() => {
+              /* 配额不足等写入失败直接吞掉，不影响本次响应 */
+            });
+        }
         return res;
       })
       .catch(async () => {

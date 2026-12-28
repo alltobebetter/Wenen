@@ -11,14 +11,8 @@ const MIME = {
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".svg": "image/svg+xml",
-  ".ico": "image/x-icon",
   ".woff2": "font/woff2",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".webp": "image/webp",
-  ".txt": "text/plain; charset=utf-8",
   ".webmanifest": "application/manifest+json",
-  ".json": "application/json",
 };
 
 function sendText(res, status, body, extraHeaders = {}) {
