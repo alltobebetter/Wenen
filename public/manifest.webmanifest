@@ -1,0 +1,14 @@
+{
+  "name": "纸上 Wenen",
+  "short_name": "纸上",
+  "description": "一页暖纸，一个人写字。除此之外，没有工具栏。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f4ed",
+  "theme_color": "#f7f4ed",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

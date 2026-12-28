@@ -17,6 +17,8 @@ const MIME = {
   ".jpg": "image/jpeg",
   ".webp": "image/webp",
   ".txt": "text/plain; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
+  ".json": "application/json",
 };
 
 function sendText(res, status, body, extraHeaders = {}) {

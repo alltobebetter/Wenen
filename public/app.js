@@ -11,6 +11,9 @@ const panelToggle = document.getElementById("panelToggle");
 const sizeValueEl = document.getElementById("sizeValue");
 const sizeDownBtn = document.getElementById("sizeDown");
 const sizeUpBtn = document.getElementById("sizeUp");
+const goalValueEl = document.getElementById("goalValue");
+const goalDownBtn = document.getElementById("goalDown");
+const goalUpBtn = document.getElementById("goalUp");
 const sheetEl = paper.querySelector(".sheet");
 const caretLayer = document.getElementById("caretLayer");
 const caretEl = document.getElementById("caret");
@@ -50,6 +53,7 @@ const DEFAULT_SETTINGS = {
   focus: "on",
   typewriter: "on",
   caret: "soft",
+  goal: 0,
 };
 const FONT_VALUES = new Set(["serif", "wenkai"]);
 const THEME_VALUES = new Set(["light", "night"]);
@@ -73,6 +77,10 @@ function normalizeSettings(raw) {
   if (typeof raw.size === "number" || (typeof raw.size === "string" && raw.size.trim() !== "")) {
     const size = Math.round(Number(raw.size));
     if (Number.isFinite(size)) next.size = Math.min(SIZE_MAX, Math.max(SIZE_MIN, size));
+  }
+  if (typeof raw.goal === "number" || (typeof raw.goal === "string" && raw.goal.trim() !== "")) {
+    const goal = Math.round(Number(raw.goal) / 500) * 500;
+    if (Number.isFinite(goal)) next.goal = Math.min(10000, Math.max(0, goal));
   }
   return next;
 }
@@ -102,6 +110,11 @@ function applySettings() {
   document.body.dataset.theme = settings.theme;
   paper.style.setProperty("--fs", `${settings.size}px`);
   sizeValueEl.textContent = String(settings.size);
+  if (goalValueEl) {
+    goalValueEl.textContent = settings.goal > 0 ? settings.goal.toLocaleString("zh-CN") : "不设";
+    goalDownBtn.disabled = settings.goal <= 0;
+    goalUpBtn.disabled = settings.goal >= 10000;
+  }
   sizeDownBtn.disabled = settings.size <= SIZE_MIN;
   sizeUpBtn.disabled = settings.size >= SIZE_MAX;
 
@@ -269,6 +282,16 @@ function saveNow() {
   }
 }
 
+const SCROLL_KEY = "wenen-scroll-v1";
+
+function saveScrollPos() {
+  try {
+    localStorage.setItem(SCROLL_KEY, String(Math.round(window.scrollY)));
+  } catch {
+    /* 静默跳过 */
+  }
+}
+
 function scheduleSave() {
   dirty = true;
   saveStateEl.textContent = "保存中…";
@@ -281,7 +304,9 @@ function scheduleSave() {
 function updateCount() {
   const plain = plainText();
   const chars = [...`${titleInput.value} ${plain}`.replace(/\s/g, "")].length;
-  countEl.textContent = `${chars.toLocaleString("zh-CN")} 字`;
+  countEl.textContent = settings.goal > 0
+    ? `${chars.toLocaleString("zh-CN")} / ${settings.goal.toLocaleString("zh-CN")} 字`
+    : `${chars.toLocaleString("zh-CN")} 字`;
   editor.dataset.empty = String(!plain.trim());
 }
 
@@ -912,8 +937,18 @@ editor.addEventListener("drop", (e) => {
     sel.removeAllRanges();
     sel.addRange(range);
   }
-  const text = e.dataTransfer ? e.dataTransfer.getData("text/plain") : "";
-  if (text) insertPlainText(text);
+  const file = e.dataTransfer?.files?.[0];
+  if (file && (file.type.startsWith("text") || /\.(txt|md)$/i.test(file.name))) {
+    file
+      .text()
+      .then((t) => {
+        if (t) insertPlainText(t);
+      })
+      .catch(() => {});
+  } else {
+    const text = e.dataTransfer ? e.dataTransfer.getData("text/plain") : "";
+    if (text) insertPlainText(text);
+  }
   editor.focus({ preventScroll: true });
 });
 
@@ -1170,6 +1205,20 @@ sizeUpBtn.addEventListener("click", () => {
   saveSettings();
 });
 
+goalDownBtn?.addEventListener("click", () => {
+  settings.goal = Math.max(0, settings.goal - 500);
+  applySettings();
+  saveSettings();
+  updateCount();
+});
+
+goalUpBtn?.addEventListener("click", () => {
+  settings.goal = Math.min(10000, settings.goal + 500);
+  applySettings();
+  saveSettings();
+  updateCount();
+});
+
 /* ---------- 设置与工具弹窗：开关、焦点管理 ---------- */
 
 const panelCloseBtn = document.getElementById("panelClose");
@@ -1196,6 +1245,7 @@ function openPanel() {
   panelToggle.setAttribute("aria-expanded", "true");
   updateSegThumbs(false);
   requestAnimationFrame(updateScrollFade);
+  renderHistoryList();
   hideFindbar();
   // 如果之前留有关键词，重新高亮一次
   refreshFind({ resetIndex: false });
@@ -1320,20 +1370,154 @@ function releaseBlobUrl() {
   }
 }
 
-document.getElementById("downloadBtn").addEventListener("click", () => {
+function downloadTextFile(filename, content) {
   releaseBlobUrl();
-  const title = titleInput.value.trim();
-  const body = plainText().trim();
-  const content = `${[title, body].filter(Boolean).join("\n\n")}\n`;
   const url = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
   lastBlobUrl = url;
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${safeFileName(title)}.txt`;
+  a.download = filename;
   a.style.display = "none";
   document.body.appendChild(a);
   a.click();
   a.remove();
+}
+
+document.getElementById("downloadBtn").addEventListener("click", () => {
+  const title = titleInput.value.trim();
+  const body = plainText().trim();
+  const content = `${[title, body].filter(Boolean).join("\n\n")}\n`;
+  downloadTextFile(`${safeFileName(title)}.txt`, content);
+});
+
+document.getElementById("downloadMdBtn").addEventListener("click", () => {
+  const title = titleInput.value.trim();
+  const body = plainText().trim();
+  const content = `${title ? `# ${title}\n\n` : ""}${body}\n`;
+  downloadTextFile(`${safeFileName(title)}.md`, content);
+});
+
+/* ---------- 本地快照历史：清空 / 导入 / 恢复之前先存一份，最多 10 份 ---------- */
+
+const HISTORY_KEY = "wenen-history-v1";
+const HISTORY_LIMIT = 10;
+const historyListEl = document.getElementById("historyList");
+
+function loadHistory() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((h) => h && Array.isArray(h.paragraphs)) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveHistory(list) {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_LIMIT)));
+  } catch {
+    /* 配额不足时静默跳过 */
+  }
+}
+
+function captureSnapshot() {
+  const snap = { at: Date.now(), title: titleInput.value, paragraphs: serialize() };
+  const list = loadHistory();
+  const last = list[0];
+  if (last && last.title === snap.title && JSON.stringify(last.paragraphs) === JSON.stringify(snap.paragraphs)) return;
+  list.unshift(snap);
+  saveHistory(list);
+  renderHistoryList();
+}
+
+function renderHistoryList() {
+  if (!historyListEl) return;
+  const list = loadHistory();
+  if (!list.length) {
+    historyListEl.hidden = true;
+    historyListEl.replaceChildren();
+    return;
+  }
+  historyListEl.hidden = false;
+  const frag = document.createDocumentFragment();
+  const head = document.createElement("p");
+  head.className = "history-head";
+  head.textContent = "历史快照";
+  frag.appendChild(head);
+  list.slice(0, 5).forEach((h, i) => {
+    const row = document.createElement("div");
+    row.className = "history-item";
+    const d = new Date(h.at);
+    const chars = [...plainText(h.paragraphs).replace(/\s/g, "")].length;
+    const meta = document.createElement("span");
+    meta.className = "history-meta";
+    meta.textContent = `${pad(d.getMonth() + 1)}月${pad(d.getDate())}日 ${pad(d.getHours())}:${pad(d.getMinutes())} · ${h.title || "无题"}（${chars} 字）`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tool-run";
+    btn.textContent = "恢复";
+    btn.dataset.restoreIndex = String(i);
+    row.append(meta, btn);
+    frag.appendChild(row);
+  });
+  historyListEl.replaceChildren(frag);
+}
+
+historyListEl?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-restore-index]");
+  if (!btn) return;
+  const snap = loadHistory()[Number(btn.dataset.restoreIndex)];
+  if (!snap) return;
+  captureSnapshot();
+  titleInput.value = typeof snap.title === "string" ? snap.title : "";
+  renderParagraphs(snap.paragraphs);
+  clearFind();
+  updateCount();
+  clearActive();
+  editor.classList.remove("has-active");
+  hideCaret();
+  saveNow();
+  renderHistoryList();
+});
+
+/* ---------- 导入 .txt / .md：覆盖前先存快照；Markdown 首行一级标题作标题 ---------- */
+
+const importBtn = document.getElementById("importBtn");
+const importFile = document.getElementById("importFile");
+
+function applyImportedText(text) {
+  captureSnapshot();
+  const cleaned = cleanupText(text).trim();
+  let body = cleaned;
+  const heading = cleaned.match(/^#\s+(.+)\n+/);
+  if (heading) {
+    titleInput.value = heading[1].trim();
+    body = cleaned.slice(heading[0].length).trim();
+  }
+  const paragraphs = body ? body.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean) : [""];
+  renderParagraphs(paragraphs);
+  clearFind();
+  updateCount();
+  clearActive();
+  editor.classList.remove("has-active");
+  hideCaret();
+  saveNow();
+  closePanel();
+  editor.focus({ preventScroll: true });
+  const first = editor.firstElementChild;
+  if (first) moveCaretTo(first, 0);
+}
+
+importBtn?.addEventListener("click", () => importFile?.click());
+importFile?.addEventListener("change", async () => {
+  const file = importFile.files?.[0];
+  importFile.value = "";
+  if (!file) return;
+  try {
+    applyImportedText(await file.text());
+  } catch {
+    /* 读取失败时不改动当前页 */
+  }
 });
 
 /* ---------- 新建一页：两次点击确认，避免误清 ---------- */
@@ -1358,6 +1542,7 @@ newPageBtn.addEventListener("click", () => {
     return;
   }
   resetNewPageConfirm();
+  captureSnapshot();
   titleInput.value = "";
   renderParagraphs([""]);
   clearFind();
@@ -1757,9 +1942,15 @@ editor.addEventListener("input", () => {
 
 /* ---------- 初始化 ---------- */
 
-window.addEventListener("beforeunload", saveNow);
+window.addEventListener("beforeunload", () => {
+  saveNow();
+  saveScrollPos();
+});
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") saveNow();
+  if (document.visibilityState === "hidden") {
+    saveNow();
+    saveScrollPos();
+  }
 });
 
 // 另一个标签页保存了新内容：本页没有未保存的修改、光标也不在编辑区 / 标题里时，跟随更新，
@@ -1800,3 +1991,19 @@ applySettings();
 loadDocument();
 updateCount();
 updateSegThumbs(false);
+
+// 恢复上次滚动位置；注册离线缓存（失败不影响使用，字体等仍走网络回退）
+try {
+  const savedY = Number(localStorage.getItem(SCROLL_KEY) || "0");
+  if (Number.isFinite(savedY) && savedY > 0) {
+    requestAnimationFrame(() => window.scrollTo(0, savedY));
+  }
+} catch {
+  /* 静默跳过 */
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}

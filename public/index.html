@@ -16,6 +16,8 @@
       href="https://fonts.googleapis.com/css2?family=LXGW+WenKai&family=Noto+Serif+SC:wght@400;500;600;900&display=swap"
       rel="stylesheet"
     />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#f7f4ed" />
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
@@ -273,6 +275,17 @@
                   <button data-set="typewriter" data-value="off">自由滚动</button>
                 </div>
               </div>
+              <div class="setting">
+                <div class="setting-text">
+                  <span class="row-label">字数目标</span>
+                  <p class="setting-hint">在底部显示进度，0 为不显示</p>
+                </div>
+                <div class="segmented" role="group" aria-label="字数目标">
+                  <button id="goalDown" aria-label="减小字数目标">−</button>
+                  <span class="size-value" id="goalValue" aria-live="polite">不设</span>
+                  <button id="goalUp" aria-label="增大字数目标">+</button>
+                </div>
+              </div>
             </section>
 
             <section
@@ -398,6 +411,7 @@
                     <span class="action-title">下载文件</span>
                     <span class="action-desc">导出为 .txt 纯文本</span>
                   </span>
+                  <button class="tool-run" id="downloadMdBtn" type="button">.md</button>
                   <button class="tool-run" id="downloadBtn" type="button">下载</button>
                 </div>
                 <div class="file-row">
@@ -414,7 +428,23 @@
                   </span>
                   <button class="tool-run is-danger" id="newPageBtn" type="button">新建</button>
                 </div>
+                <div class="file-row">
+                  <span class="action-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <path d="m17 8-5-5-5 5" />
+                      <path d="M12 3v12" />
+                    </svg>
+                  </span>
+                  <span class="action-text">
+                    <span class="action-title">导入文件</span>
+                    <span class="action-desc">从 .txt 或 .md 读入这一页（会覆盖当前内容）</span>
+                  </span>
+                  <button class="tool-run" id="importBtn" type="button">导入</button>
+                </div>
+                <input id="importFile" type="file" accept=".txt,.md,text/plain,text/markdown" hidden />
               </div>
+              <div class="history-list" id="historyList" hidden></div>
             </section>
           </div>
 
