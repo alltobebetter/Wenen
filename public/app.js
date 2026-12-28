@@ -431,6 +431,8 @@ const CARET_BLINK_DELAY = 500; // 停顿多久后开始闪（与 VS Code 的 BLI
 const CARET_HALF_WIDTH = 1; // 2px 宽光标骑在字符边界上：左移 1px
 
 let caretShown = false;
+let lastCaretPos = null;
+let caretAnimUntil = 0;
 let caretBlinkTimer = null;
 
 function caretMode() {
@@ -462,6 +464,20 @@ function showCaret(pos, animate) {
   const y = pos.top - sheetRect.top;
   const instant = !animate || !caretShown;
 
+  // 目标位置没变（布局回调的重复刷新）：直接跳过，别打断正在滑的过渡
+  if (
+    caretShown &&
+    lastCaretPos &&
+    Math.abs(lastCaretPos.x - x) < 0.5 &&
+    Math.abs(lastCaretPos.y - y) < 0.5 &&
+    Math.abs(lastCaretPos.height - pos.height) < 0.5
+  ) {
+    scheduleCaretBlink();
+    return;
+  }
+  lastCaretPos = { x, y, height: pos.height };
+  if (!instant) caretAnimUntil = performance.now() + 180;
+
   if (instant) {
     // 首次出现 / 失焦后重新出现 / 布局变化：直接定位，不能让光标从旧位置"飞"过来
     caretLayer.classList.add("is-instant");
@@ -480,6 +496,7 @@ function showCaret(pos, animate) {
 function hideCaret() {
   if (!caretShown && !caretLayer.classList.contains("is-visible")) return;
   caretShown = false;
+  lastCaretPos = null;
   clearCaretBlink();
   caretLayer.classList.remove("is-selecting");
   caretLayer.classList.add("is-instant");
@@ -1970,7 +1987,8 @@ function scheduleCaretReposition() {
   if (caretLayoutRaf) return;
   caretLayoutRaf = requestAnimationFrame(() => {
     caretLayoutRaf = 0;
-    refreshCaret(false);
+    // 光标正在滑向新位置时（Enter 新增段落会触发本回调），不要瞬移打断动画
+    if (performance.now() > caretAnimUntil) refreshCaret(false);
     // 分段滑块正在滑动时不要瞬移对齐（字体切换会触发 ResizeObserver 前来"帮忙"，反而把动画掐断）
     if (performance.now() > segAnimUntil) updateSegThumbs(false);
   });
