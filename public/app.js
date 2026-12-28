@@ -1058,6 +1058,17 @@ function updateSegThumbs(animate = false) {
 
 const panelTabs = [...document.querySelectorAll("[data-panel-tab]")];
 const panelPanes = [...document.querySelectorAll("[data-panel-pane]")];
+const panelScroll = document.querySelector(".panel-scroll");
+
+// 右列滚动条已隐藏：只有确实还有内容没读完时，才在底部亮起渐隐提示
+function updateScrollFade() {
+  if (!panelScroll) return;
+  const max = panelScroll.scrollHeight - panelScroll.clientHeight;
+  panelScroll.classList.toggle("show-bottom-fade", max > 4 && panelScroll.scrollTop < max - 4);
+}
+
+panelScroll?.addEventListener("scroll", updateScrollFade, { passive: true });
+window.addEventListener("resize", () => requestAnimationFrame(updateScrollFade));
 
 function activatePanelPane(name, { focus = false } = {}) {
   const tab = panelTabs.find((t) => t.dataset.panelTab === name);
@@ -1072,7 +1083,10 @@ function activatePanelPane(name, { focus = false } = {}) {
     pane.hidden = pane.dataset.panelPane !== name;
   });
   // 面板从隐藏切回可见后，分段滑块需先无过渡地对齐到选中项（隐藏时量不到尺寸）
-  requestAnimationFrame(() => updateSegThumbs(false));
+  requestAnimationFrame(() => {
+    updateSegThumbs(false);
+    updateScrollFade();
+  });
   if (focus) tab.focus();
 }
 
@@ -1167,6 +1181,7 @@ function openPanel() {
   modalBackdrop.hidden = false;
   panelToggle.setAttribute("aria-expanded", "true");
   updateSegThumbs(false);
+  requestAnimationFrame(updateScrollFade);
   hideFindbar();
   // 如果之前留有关键词，重新高亮一次
   refreshFind({ resetIndex: false });
