@@ -74,26 +74,24 @@ html.custom-scrollbar::-webkit-scrollbar {
   position: absolute;
   top: 0;
   right: 3px;
-  width: 5px;
+  /* 宽度恒定 6px：悬停只加深不变粗（-messages 式 overlay 规格），避免拇指抖动 */
+  width: 6px;
   height: 40px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--ink) 38%, transparent);
   pointer-events: auto;
-  cursor: grab;
+  /* 与系统原生一致：拇指上与拖拽时都是普通箭头；cursor 须显式声明，否则继承宿主 */
+  cursor: default;
   touch-action: none;
-  transition:
-    width 0.15s var(--ease-out),
-    background-color 0.15s ease;
+  transition: background-color 0.15s ease;
 }
 
 .scrollbar-thumb:hover {
-  width: 8px;
   background: color-mix(in srgb, var(--ink) 55%, transparent);
 }
 
 .scrollbar-overlay.is-dragging .scrollbar-thumb {
   background: color-mix(in srgb, var(--ink) 62%, transparent);
-  cursor: grabbing;
 }
 
 body {

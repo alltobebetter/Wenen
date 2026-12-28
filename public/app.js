@@ -1965,6 +1965,7 @@ const scrollbarOverlay = document.getElementById("scrollbarOverlay");
 const scrollbarThumb = document.getElementById("scrollbarThumb");
 let scrollbarHideTimer = null;
 let scrollbarDrag = null;
+let lastScrollbarPointerX = -1;
 
 function scrollbarMetrics() {
   const viewportH = window.innerHeight;
@@ -1997,7 +1998,14 @@ function showCustomScrollbar() {
   scrollbarOverlay.classList.add("is-visible");
   clearTimeout(scrollbarHideTimer);
   if (!scrollbarDrag) {
-    scrollbarHideTimer = setTimeout(() => scrollbarOverlay.classList.remove("is-visible"), 1100);
+    // 停滚 800ms 后淡出；指针仍停在右缘热区或拖拽中则保持显现
+    scrollbarHideTimer = setTimeout(() => {
+      if (scrollbarDrag || lastScrollbarPointerX >= window.innerWidth - 16) {
+        showCustomScrollbar();
+        return;
+      }
+      scrollbarOverlay.classList.remove("is-visible");
+    }, 800);
   }
 }
 
@@ -2041,6 +2049,7 @@ window.addEventListener("scroll", showCustomScrollbar, { passive: true });
 window.addEventListener(
   "pointermove",
   (e) => {
+    lastScrollbarPointerX = e.clientX;
     if (!scrollbarDrag && e.clientX >= window.innerWidth - 16) showCustomScrollbar();
   },
   { passive: true }
