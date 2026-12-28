@@ -388,7 +388,7 @@
               </div>
 
               <div class="panel-actions">
-                <button class="action-btn" id="downloadBtn" type="button">
+                <div class="file-row">
                   <span class="action-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -400,11 +400,9 @@
                     <span class="action-title">下载文件</span>
                     <span class="action-desc">导出为 .txt 纯文本</span>
                   </span>
-                  <svg class="action-arrow" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="m9 6 6 6-6 6" />
-                  </svg>
-                </button>
-                <button class="action-btn danger" id="newPageBtn" type="button">
+                  <button class="tool-run" id="downloadBtn" type="button">下载</button>
+                </div>
+                <div class="file-row">
                   <span class="action-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
@@ -414,12 +412,10 @@
                   </span>
                   <span class="action-text">
                     <span class="action-title">新建一页</span>
-                    <span class="action-desc">清空本页，再点一次确认</span>
+                    <span class="action-desc">清空本页，需要时再点一次确认</span>
                   </span>
-                  <svg class="action-arrow" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="m9 6 6 6-6 6" />
-                  </svg>
-                </button>
+                  <button class="tool-run is-danger" id="newPageBtn" type="button">新建</button>
+                </div>
               </div>
             </section>
           </div>

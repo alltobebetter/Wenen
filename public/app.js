@@ -1345,14 +1345,14 @@ function setNewPageLabel(text) {
 function resetNewPageConfirm() {
   clearTimeout(confirmTimer);
   confirmingNewPage = false;
-  setNewPageLabel("新建一页");
+  setNewPageLabel("新建");
   newPageBtn.classList.remove("is-confirming");
 }
 
 newPageBtn.addEventListener("click", () => {
   if (!confirmingNewPage) {
     confirmingNewPage = true;
-    setNewPageLabel("再点一次清空本页");
+    setNewPageLabel("确认清空");
     newPageBtn.classList.add("is-confirming");
     confirmTimer = setTimeout(resetNewPageConfirm, 2800);
     return;

@@ -927,60 +927,23 @@ html.modal-open body {
   font-variant-numeric: tabular-nums;
 }
 
-/* 文件操作：整行可点，图标在左、说明居中、箭头在右；悬停时微微上浮 */
+/* 文件操作：与其他工具行完全一致——图标与说明在左、尾部一个小文字按钮；行本身不可点，无盒子、无阴影 */
 .panel-actions {
   display: flex;
   flex-direction: column;
 }
 
-/* 文件操作行：与设置区一致的扁平列表行，不套盒子、不浮起、不投影；
-   悬停高亮内缩（四边留位、圆角），图标与箭头离高亮边缘也有间距 */
-.action-btn {
-  position: relative;
+.file-row {
   display: flex;
   align-items: center;
   gap: 16px;
-  width: 100%;
-  min-height: 68px;
-  padding: 18px 20px;
-  border: 0;
-  border-top: 1px solid var(--hairline);
-  background: transparent;
-  text-align: left;
+  padding: 16px 2px;
+  border-bottom: 1px solid var(--hairline);
   transition: border-color 0.3s ease;
 }
 
-.action-btn:last-child {
-  border-bottom: 1px solid var(--hairline);
-}
-
-.action-btn::before {
-  content: "";
-  position: absolute;
-  inset: 5px 8px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
-  opacity: 0;
-  transition:
-    opacity 0.16s ease,
-    background-color 0.16s ease;
-  pointer-events: none;
-}
-
-.action-btn > * {
-  position: relative;
-  z-index: 1;
-}
-
-@media (hover: hover) {
-  .action-btn:hover::before {
-    opacity: 1;
-  }
-}
-
-.action-btn:active::before {
-  opacity: 1;
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
+.panel-actions .file-row:first-child {
+  border-top: 1px solid var(--hairline);
 }
 
 .action-icon {
@@ -988,15 +951,6 @@ html.modal-open body {
   display: grid;
   place-items: center;
   color: var(--ink-soft);
-  transition: color 0.18s var(--ease-out);
-}
-
-.action-btn:hover .action-icon {
-  color: var(--accent);
-}
-
-.action-btn:hover .action-title {
-  color: var(--accent);
 }
 
 .action-text {
@@ -1020,40 +974,15 @@ html.modal-open body {
   color: var(--faint);
 }
 
-.action-arrow {
-  flex: none;
-  color: var(--faint);
-  transition:
-    transform 0.18s var(--ease-out),
-    color 0.18s ease;
-}
-
-.action-btn:hover .action-arrow {
-  transform: translateX(2px);
-  color: var(--accent);
-}
-
-.action-btn.danger:hover .action-icon,
-.action-btn.danger:hover .action-title {
+/* 尾部按钮沿用工具行的文字按钮样式，仅危险态变红 */
+.file-row .tool-run.is-danger:hover {
   color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 
-.action-btn.danger:hover .action-arrow {
+.file-row .tool-run.is-danger.is-confirming {
   color: var(--danger);
-}
-
-.action-btn.danger:hover::before {
-  background: color-mix(in srgb, var(--danger) 8%, transparent);
-}
-
-.action-btn.danger.is-confirming::before {
-  opacity: 1;
-  background: color-mix(in srgb, var(--danger) 9%, transparent);
-}
-
-.action-btn.danger.is-confirming .action-title,
-.action-btn.danger.is-confirming .action-icon {
-  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 
 .panel-note {
