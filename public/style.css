@@ -44,7 +44,7 @@ body[data-font="wenkai"] {
 
 /* 自定义 overlay 滚动条就绪后才隐藏原生条（JS 加 .custom-scrollbar）：
    原生条出现会占布局宽度挤压版心，自定义拇指浮在内容上、不占空间；
-   JS 失败或触屏设备仍保留原生条兜底 */
+   JS 失败或系统强制色模式时保留原生条兜底 */
 html.custom-scrollbar {
   scrollbar-width: none;
 }

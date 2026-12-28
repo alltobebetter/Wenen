@@ -1,5 +1,7 @@
-/* 纸上 Wenen 离线缓存：应用壳优先读缓存，断网时仍可打开写作 */
-const CACHE = "wenen-v1";
+/* 纸上 Wenen 离线缓存（v2）：网络优先，断网才回退缓存——
+   未版本化的 app.js/style.css 若用 cache-first 会永远端旧版（经典 stale bug），
+   故同源请求一律先走网络并顺手更新缓存，离线时才用缓存兜底 */
+const CACHE = "wenen-v2";
 const SHELL = [
   "/",
   "/index.html",
@@ -32,16 +34,17 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== location.origin) return;
   event.respondWith(
-    caches.match(event.request).then(
-      (hit) =>
-        hit ||
-        fetch(event.request)
-          .then((res) => {
-            const copy = res.clone();
-            caches.open(CACHE).then((cache) => cache.put(event.request, copy));
-            return res;
-          })
-          .catch(() => caches.match("/index.html"))
-    )
+    fetch(event.request)
+      .then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+        return res;
+      })
+      .catch(async () => {
+        const hit = await caches.match(event.request, { ignoreSearch: true });
+        if (hit) return hit;
+        if (event.request.mode === "navigate") return caches.match("/index.html");
+        return Response.error();
+      })
   );
 });

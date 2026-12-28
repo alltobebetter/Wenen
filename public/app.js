@@ -2065,11 +2065,10 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") updateCustomScrollbar();
 });
 
-// 精细指针（鼠标）且非强制色模式时启用自定义条；触屏保留系统 overlay 条
+// 非强制色模式时启用自定义条（触屏靠滑动本身带拇指显现）；强制色模式保留原生条
 if (
   scrollbarOverlay &&
   scrollbarThumb &&
-  window.matchMedia("(any-pointer: fine)").matches &&
   !window.matchMedia("(forced-colors: active)").matches
 ) {
   document.documentElement.classList.add("custom-scrollbar");
@@ -2141,6 +2140,9 @@ try {
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    navigator.serviceWorker
+      .register("/sw.js", { updateViaCache: "none" })
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {});
   });
 }
