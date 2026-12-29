@@ -1176,6 +1176,77 @@ editor.addEventListener("drop", (e) => {
   editor.focus({ preventScroll: true });
 });
 
+/* 双击空白处（短行右侧、行尾空白）：浏览器原生会把光标甩到下一段并只选中换行符，
+   视觉上等于什么都没选。按编辑器惯例改为选中光标前的最后一个词段（Intl.Segmenter 切分） */
+function paragraphTextIndex(block, node, offset) {
+  const { segments } = collectBlockSegments(block);
+  if (node.nodeType === 3) {
+    const seg = segments.find((s) => s.node === node);
+    return seg ? seg.start + offset : null;
+  }
+  if (node === block) {
+    let index = 0;
+    for (let i = 0; i < offset && i < block.childNodes.length; i++) {
+      index += textOf(block.childNodes[i]).length;
+    }
+    return index;
+  }
+  return null;
+}
+
+function previousWordSegment(text, index) {
+  if (index <= 0) return null;
+  const prefix = text.slice(0, index);
+  if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+    try {
+      const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
+      let last = null;
+      for (const seg of segmenter.segment(prefix)) {
+        if (seg.isWordLike) last = seg;
+      }
+      if (last) return { start: last.index, end: last.index + last.segment.length };
+    } catch {
+      /* 回退到手工扫描 */
+    }
+  }
+  let end = index;
+  while (end > 0 && /\s/.test(prefix[end - 1])) end -= 1;
+  let start = end;
+  while (start > 0 && /[\p{L}\p{N}_]/u.test(prefix[start - 1])) start -= 1;
+  return start < end ? { start, end } : null;
+}
+
+editor.addEventListener("dblclick", () => {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return;
+  if (sel.toString().trim() !== "") return;
+  const range = sel.getRangeAt(0);
+  let block = directBlock(range.startContainer, range.startOffset);
+  if (!block) return;
+  let index = paragraphTextIndex(block, range.startContainer, range.startOffset);
+  if (index === 0) {
+    if (sel.isCollapsed || !block.previousElementSibling) return;
+    block = block.previousElementSibling;
+    index = null;
+  }
+  const { text, segments } = collectBlockSegments(block);
+  if (index == null || index > text.length) index = text.length;
+  const seg = previousWordSegment(text, index);
+  if (!seg) return;
+  const startPt = pointForOffset(segments, seg.start, false);
+  const endPt = pointForOffset(segments, seg.end, true);
+  if (!startPt || !endPt) return;
+  const replacement = document.createRange();
+  try {
+    replacement.setStart(startPt.node, startPt.offset);
+    replacement.setEnd(endPt.node, endPt.offset);
+  } catch {
+    return;
+  }
+  sel.removeAllRanges();
+  sel.addRange(replacement);
+});
+
 // 拖到编辑器以外的地方：什么也不做，防止把图片 / 文件直接拖进页面而离开应用
 window.addEventListener("dragover", (e) => {
   if (!editor.contains(e.target)) e.preventDefault();
