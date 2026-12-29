@@ -13,7 +13,9 @@
   <strong>Read this in other languages:</strong>
   <a href="README.md">English</a> |
   <a href="README.zh-CN.md">简体中文</a> |
-  <a href="README.zh-TW.md">繁體中文</a>
+  <a href="README.zh-TW.md">繁體中文</a> |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.ko.md">한국어</a>
 </p>
 
 <p align="center">
@@ -21,6 +23,21 @@
 </p>
 
 ![The writing page](docs/screenshot-en.png)
+
+<p align="center">
+  <img src="docs/screenshot-dark.png" alt="Night paper" width="720"><br>
+  <em>Night paper — warm dark brown, easy on the eyes after dark.</em>
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-settings.png" alt="Appearance settings" width="720"><br>
+  <em>Settings stay hidden behind the quiet corner button until you need them.</em>
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-tools.png" alt="Text tools" width="720"><br>
+  <em>Text tools: find, regex replace, and cleanups that only touch the characters.</em>
+</p>
 
 ## Features
 
@@ -88,7 +105,7 @@ public/
   manifest.webmanifest  PWA manifest
   icons/icon.svg        app icon (rounded triangle outline)
   sponsor/              WeChat / Alipay QR codes (About pane)
-docs/screenshot*.png    screenshots (en / zh-CN / zh-TW)
+docs/screenshot*.png    screenshots (en / zh-CN / zh-TW / ja / ko, plus dark / settings / tools)
 docs/promo/             promo screenshots and post draft
 ```
 

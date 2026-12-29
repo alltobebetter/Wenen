@@ -13,7 +13,9 @@
   <strong>使用其他語言閱讀：</strong>
   <a href="README.md">English</a> |
   <a href="README.zh-CN.md">簡體中文</a> |
-  <a href="README.zh-TW.md">繁體中文</a>
+  <a href="README.zh-TW.md">繁體中文</a> |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.ko.md">한국어</a>
 </p>
 
 <p align="center">
@@ -21,6 +23,21 @@
 </p>
 
 ![寫作頁面](docs/screenshot-zh-TW.png)
+
+<p align="center">
+  <img src="docs/screenshot-dark.png" alt="深色紙面" width="720"><br>
+  <em>深色紙面——暖暗褐色，夜間寫作不刺眼。</em>
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-settings.png" alt="外觀設定" width="720"><br>
+  <em>設定藏在右下角的安靜按鈕後面，需要時才開啟。</em>
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-tools.png" alt="文字工具" width="720"><br>
+  <em>文字工具：搜尋、正則替換，以及只更動文字本身的清理操作。</em>
+</p>
 
 ## 功能
 
@@ -88,7 +105,7 @@ public/
   manifest.webmanifest  PWA 清單
   icons/icon.svg        應用圖示（圓角三角描邊）
   sponsor/              微信 / 支付寶贊助碼（關於頁）
-docs/screenshot*.png    三語截圖（en / zh-CN / zh-TW）
+docs/screenshot*.png    截圖（en / zh-CN / zh-TW / ja / ko，含深色/設定/工具）
 docs/promo/             宣傳截圖與推廣稿
 ```
 
