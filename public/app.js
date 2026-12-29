@@ -1595,10 +1595,11 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// 点弹窗外（比如 HUD）也关闭：保留原有行为（遮罩已覆盖绝大多数情况）
+// 点弹窗外（比如 HUD）也关闭：用 composedPath 判断（路径在派发时已定格），
+// 点击中途被重渲染移除的元素（如删除/恢复按钮）也不会被误判为点在弹窗外
 document.addEventListener("click", (e) => {
   if (panel.hidden) return;
-  if (panel.contains(e.target) || e.target.closest("#hud")) return;
+  if (e.composedPath().includes(panel) || e.target.closest?.("#hud")) return;
   closePanel();
 });
 
@@ -1761,6 +1762,7 @@ historyListEl?.addEventListener("click", (e) => {
     list.splice(Number(delBtn.dataset.deleteIndex), 1);
     saveHistory(list);
     renderHistoryList();
+    setToolStatusKey("historyDeleted", null);
     return;
   }
   const btn = e.target.closest("[data-restore-index]");

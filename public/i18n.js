@@ -142,6 +142,7 @@ export const messages = {
     historyRestore: "恢复",
     historyDelete: "删除",
     historyDeleteConfirm: "确认删除",
+    historyDeleted: "已删除该快照",
     historyMeta: "{month}月{day}日 {time} · {title}（{chars} 字）",
     seedTitle: "一页纸",
     seedParagraphs: [
@@ -269,6 +270,7 @@ export const messages = {
     historyRestore: "Restore",
     historyDelete: "Delete",
     historyDeleteConfirm: "Confirm delete",
+    historyDeleted: "Snapshot deleted",
     historyMeta: "{month} {day}, {time} · {title} ({chars} chars)",
     seedTitle: "A blank page",
     seedParagraphs: [
@@ -396,6 +398,7 @@ export const messages = {
     historyRestore: "恢復",
     historyDelete: "刪除",
     historyDeleteConfirm: "確認刪除",
+    historyDeleted: "已刪除該快照",
     historyMeta: "{month}月{day}日 {time} · {title}（{chars} 字）",
     seedTitle: "一頁紙",
     seedParagraphs: [
