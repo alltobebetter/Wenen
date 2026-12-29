@@ -44,8 +44,8 @@ No dependencies. No build step.
 ## Quick start
 
 ```bash
-git clone https://github.com/alltobebetter/Wenwen.git
-cd Wenwen
+git clone git@github.com:alltobebetter/Wenen.git
+cd Wenen
 npm start
 ```
 

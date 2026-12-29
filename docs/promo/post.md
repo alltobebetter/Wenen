@@ -37,6 +37,6 @@
 就这些。自己天天在用，顺手开源了，代码也都在。
 
 在线试用：https://wenen.onnx.click
-GitHub：https://github.com/alltobebetter/Wenwen
+GitHub：https://github.com/alltobebetter/Wenen
 
 欢迎来试，也欢迎提意见——骂设计我认，功能建议尽量采纳。

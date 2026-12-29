@@ -44,8 +44,8 @@
 ## 快速開始
 
 ```bash
-git clone https://github.com/alltobebetter/Wenwen.git
-cd Wenwen
+git clone git@github.com:alltobebetter/Wenen.git
+cd Wenen
 npm start
 ```
 
