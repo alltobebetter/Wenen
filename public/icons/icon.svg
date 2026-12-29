@@ -3,5 +3,5 @@
     path { stroke: #a85b2a; }
     @media (prefers-color-scheme: dark) { path { stroke: #d99a5b; } }
   </style>
-  <path d="M256 108 L400 394 L112 394 Z" fill="none" stroke-width="34" stroke-linejoin="round"/>
+  <path d="M256 126.3 L406 386.1 L106 386.1 Z" fill="none" stroke-width="34" stroke-linejoin="round"/>
 </svg>
