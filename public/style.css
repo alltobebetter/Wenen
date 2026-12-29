@@ -558,13 +558,12 @@ input:focus-visible {
 /* ---------- 设置与工具弹窗：居中浮层 + 背景遮罩 ---------- */
 
 /* 遮罩：轻微压暗 + 毛玻璃，淡入淡出 */
+/* 遮罩只压暗不模糊：与面板自身的毛玻璃叠加两层 backdrop-filter 会在合成瓦片边界留接缝线 */
 .modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 19;
   background: rgba(28, 24, 18, 0.24);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
   animation: backdrop-in 0.24s ease both;
 }
 
@@ -604,6 +603,11 @@ html.modal-open {
   overflow: hidden;
 }
 
+/* 弹窗期间隐藏全屏混合纸纹层，避免其与毛玻璃合成时产生瓦片接缝 */
+html.modal-open body::after {
+  display: none;
+}
+
 html.modal-open body {
   padding-right: var(--modal-sbw, 0px);
 }
@@ -629,6 +633,7 @@ html.modal-open body {
   font-size: 13px;
   color: var(--ink-soft);
   transform-origin: 50% 50%;
+  isolation: isolate;
   animation: panel-in 0.24s var(--ease-out) both;
   transition: background-color 0.3s ease, border-color 0.3s ease;
   overflow: hidden; /* 让圆角裁住内部滚动内容 */
