@@ -1197,22 +1197,29 @@ function paragraphTextIndex(block, node, offset) {
 function previousWordSegment(text, index) {
   if (index <= 0) return null;
   const prefix = text.slice(0, index);
+  // 终点取光标处（只跳尾部空白）：词段后面的标点一并选入，不排除任何东西
+  let end = index;
+  while (end > 0 && /\s/.test(prefix[end - 1])) end -= 1;
+  if (end === 0) return null;
   if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
     try {
       const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
       let last = null;
-      for (const seg of segmenter.segment(prefix)) {
+      for (const seg of segmenter.segment(prefix.slice(0, end))) {
         if (seg.isWordLike) last = seg;
       }
-      if (last) return { start: last.index, end: last.index + last.segment.length };
+      if (last) return { start: last.index, end };
     } catch {
       /* 回退到手工扫描 */
     }
   }
-  let end = index;
-  while (end > 0 && /\s/.test(prefix[end - 1])) end -= 1;
   let start = end;
   while (start > 0 && /[\p{L}\p{N}_]/u.test(prefix[start - 1])) start -= 1;
+  // 手工回退时起点前的标点不包含（终点之后的标点已由 end 包含）
+  if (start === end) {
+    // 光标前全是标点：从终点往回扫到词边界为止整段选入
+    while (start > 0 && !/\s/.test(prefix[start - 1])) start -= 1;
+  }
   return start < end ? { start, end } : null;
 }
 
