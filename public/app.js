@@ -1656,10 +1656,10 @@ document.getElementById("downloadMdBtn").addEventListener("click", () => {
   downloadTextFile(`${safeFileName(title)}.md`, content);
 });
 
-/* ---------- 本地快照历史：清空 / 导入 / 恢复之前先存一份，最多 10 份 ---------- */
+/* ---------- 本地快照历史：仅手动保存，最多 5 份 ---------- */
 
 const HISTORY_KEY = "wenen-history-v1";
-const HISTORY_LIMIT = 10;
+const HISTORY_LIMIT = 5;
 const historyListEl = document.getElementById("historyList");
 
 let historyCache = null;
@@ -1743,7 +1743,6 @@ historyListEl?.addEventListener("click", (e) => {
   if (!btn) return;
   const snap = loadHistory()[Number(btn.dataset.restoreIndex)];
   if (!snap) return;
-  captureSnapshot();
   titleInput.value = typeof snap.title === "string" ? snap.title : "";
   applyToolParagraphs(snap.paragraphs);
   clearFind();
@@ -1756,7 +1755,6 @@ const importBtn = document.getElementById("importBtn");
 const importFile = document.getElementById("importFile");
 
 function applyImportedText(text) {
-  captureSnapshot();
   const cleaned = cleanupText(text).trim();
   let body = cleaned;
   const heading = cleaned.match(/^#\s+(.+)\n+/);
@@ -1774,6 +1772,11 @@ function applyImportedText(text) {
 }
 
 importBtn?.addEventListener("click", () => importFile?.click());
+
+document.getElementById("saveSnapshotBtn")?.addEventListener("click", () => {
+  captureSnapshot();
+  setToolStatusKey("snapshotSaved", null);
+});
 importFile?.addEventListener("change", async () => {
   const file = importFile.files?.[0];
   importFile.value = "";
@@ -1811,7 +1814,6 @@ newPageBtn.addEventListener("click", () => {
     return;
   }
   resetNewPageConfirm();
-  captureSnapshot();
   titleInput.value = "";
   applyToolParagraphs([""]);
   clearFind();
@@ -1901,9 +1903,8 @@ function applyToolParagraphs(paragraphs) {
   saveNow();
 }
 
-// 三件工具共用的提交尾巴：先存历史快照兜底 → 应用 → 状态提示 → 刷新查找
+// 三件工具共用的提交尾巴：应用 → 状态提示 → 刷新查找
 function commitToolChange(before, after, messageKey, messageParams) {
-  captureSnapshot();
   applyToolParagraphs(after);
   setToolStatusKey(messageKey, messageParams);
   refreshFind({ resetIndex: true });
