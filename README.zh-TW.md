@@ -16,7 +16,7 @@
   <a href="README.zh-TW.md">繁體中文</a>
 </p>
 
-![寫作頁面](docs/screenshot.png)
+![寫作頁面](docs/screenshot-zh-TW.png)
 
 ## 功能
 
@@ -83,7 +83,7 @@ public/
   sw.js                 離線外殼快取（網路優先）
   manifest.webmanifest  PWA 清單
   icons/icon.svg        應用圖示（圓角三角描邊）
-docs/screenshot.png     上方截圖
+docs/screenshot*.png    三語截圖（en / zh-CN / zh-TW）
 ```
 
 ## 隱私

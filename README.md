@@ -16,7 +16,7 @@
   <a href="README.zh-TW.md">繁體中文</a>
 </p>
 
-![The writing page](docs/screenshot.png)
+![The writing page](docs/screenshot-en.png)
 
 ## Features
 
@@ -83,7 +83,7 @@ public/
   sw.js                 offline shell cache (network-first)
   manifest.webmanifest  PWA manifest
   icons/icon.svg        app icon (rounded triangle outline)
-docs/screenshot.png     screenshot above
+docs/screenshot*.png    screenshots (en / zh-CN / zh-TW)
 ```
 
 ## Privacy

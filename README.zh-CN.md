@@ -83,7 +83,7 @@ public/
   sw.js                 离线外壳缓存（网络优先）
   manifest.webmanifest  PWA 清单
   icons/icon.svg        应用图标（圆角三角描边）
-docs/screenshot.png     上方截图
+docs/screenshot*.png    三语截图（en / zh-CN / zh-TW）
 ```
 
 ## 隐私
