@@ -1948,10 +1948,8 @@ document.getElementById("saveSnapshotBtn")?.addEventListener("click", () => {
   setToolStatusKey("snapshotSaved", null);
 });
 
-/* ---------- 赞助：二维码图放 public/sponsor/wechat.png、alipay.png 自动显示；
-   OKX 收款地址填下面常量（USDT-TRC20）后显示可复制行。都未就绪时整区隐藏 ---------- */
-
-const CRYPTO_ADDRESS = "";
+/* ---------- 赞助：二维码图放 public/sponsor/wechat.png、alipay.png 后自动显示；
+   两张都未就绪时整区隐藏 ---------- */
 
 const sponsorSection = document.getElementById("sponsorSection");
 
@@ -1971,31 +1969,6 @@ document.querySelectorAll("[data-sponsor-qr]").forEach((img) => {
   else img.addEventListener("load", show);
 });
 
-if (CRYPTO_ADDRESS) {
-  const cryptoRow = document.getElementById("cryptoRow");
-  if (cryptoRow) {
-    cryptoRow.hidden = false;
-    document.getElementById("cryptoAddrText").textContent = CRYPTO_ADDRESS;
-    maybeShowSponsor();
-  }
-  document.getElementById("copyCryptoBtn")?.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(CRYPTO_ADDRESS);
-    } catch {
-      const ta = document.createElement("textarea");
-      ta.value = CRYPTO_ADDRESS;
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand("copy");
-      } catch {
-        /* 忽略 */
-      }
-      ta.remove();
-    }
-    setToolStatusKey("copied", null);
-  });
-}
 importFile?.addEventListener("change", async () => {
   const file = importFile.files?.[0];
   importFile.value = "";
