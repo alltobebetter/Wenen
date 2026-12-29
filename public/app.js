@@ -1855,12 +1855,30 @@ const MAX_FIND_HITS = 400;
 
 // 状态条按词条 + 参数记账（而不是存已翻译好的整句），语言切换时能用 repaintToolStatus 重新取词
 let toolStatusState = null;
+let toolStatusHideTimer = null;
+
+function hideToolStatus() {
+  clearTimeout(toolStatusHideTimer);
+  toolStatusHideTimer = null;
+  if (toolStatusEl.hidden) return;
+  toolStatusEl.classList.remove("is-visible");
+  toolStatusHideTimer = setTimeout(() => {
+    toolStatusEl.hidden = true;
+  }, reducedMotion ? 0 : 240);
+}
+
 function setToolStatusKey(key, params, { error = false, undo = false } = {}) {
   toolStatusState = { key, params, error, undo };
+  clearTimeout(toolStatusHideTimer);
   toolStatusEl.hidden = false;
   toolStatusEl.classList.toggle("is-error", error);
   toolStatusText.textContent = t(key, params || undefined);
   toolUndoBtn.hidden = !undo;
+  requestAnimationFrame(() => toolStatusEl.classList.add("is-visible"));
+  // 带撤销动作与错误提示不自动消失；普通结果 6 秒后淡出（悬停时暂停计时）
+  if (!undo && !error) {
+    toolStatusHideTimer = setTimeout(hideToolStatus, 6000);
+  }
 }
 
 function repaintToolStatus() {
@@ -1870,15 +1888,22 @@ function repaintToolStatus() {
 
 function resetToolStatus() {
   toolStatusState = null;
-  toolStatusEl.hidden = true;
   toolStatusEl.classList.remove("is-error");
   toolStatusText.textContent = "";
   toolUndoBtn.hidden = true;
+  hideToolStatus();
 }
 
 function clearToolUndo() {
   toolUndoState = null;
 }
+
+toolStatusEl.addEventListener("pointerenter", () => clearTimeout(toolStatusHideTimer));
+toolStatusEl.addEventListener("pointerleave", () => {
+  if (!toolStatusState || toolStatusState.undo || toolStatusState.error) return;
+  clearTimeout(toolStatusHideTimer);
+  toolStatusHideTimer = setTimeout(hideToolStatus, 2000);
+});
 
 // 工具改写了整篇正文：重新渲染段落、同步字数与保存，光标与专注淡化回到未编辑状态
 function applyToolParagraphs(paragraphs) {
