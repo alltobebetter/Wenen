@@ -56,7 +56,7 @@ const DEFAULT_SETTINGS = {
   lang: "zh",
 };
 const FONT_VALUES = new Set(["serif", "wenkai"]);
-const THEME_VALUES = new Set(["light", "night"]);
+const THEME_VALUES = new Set(["light", "night", "system"]);
 const TOGGLE_VALUES = new Set(["on", "off"]);
 const CARET_VALUES = new Set(["soft", "classic", "solid"]);
 // 无存档 / 存档里语言非法或缺失时的缺省语言：按浏览器语言推断（见 i18n.js 的 inferLocale）
@@ -104,12 +104,25 @@ function saveSettings() {
   }
 }
 
+function effectiveTheme() {
+  return settings.theme === "system"
+    ? window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "night"
+      : "light"
+    : settings.theme;
+}
+
+// 跟随系统时系统深浅色变化实时生效
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
+  if (settings.theme === "system") applySettings();
+});
+
 function applySettings() {
   paper.dataset.font = settings.font;
   // 全局字体：正文与整个界面（设置 / HUD / 查找条）使用同一字体
   document.body.dataset.font = settings.font;
   paper.dataset.focus = settings.focus;
-  document.body.dataset.theme = settings.theme;
+  document.body.dataset.theme = effectiveTheme();
   paper.style.setProperty("--fs", `${settings.size}px`);
   sizeValueEl.textContent = String(settings.size);
   if (goalValueEl) {
@@ -139,7 +152,7 @@ function applySettings() {
 
   // 语言切换后把不走 [data-i18n] 的动态文案刷到当前语言（字数 / 保存状态 /
   // 工具状态条 / 查找条 / 历史快照 / 「确认清空」按钮）；其余设置变更时重绘一遍也无副作用
-  updateCount();
+  updateSelectionCount();
   paintSaveState();
   repaintToolStatus();
   if (findbarShown) findbarQuery.textContent = t("findQuery", { q: findInput.value });
@@ -421,6 +434,56 @@ function saveScrollPos() {
   }
 }
 
+const CARET_KEY = "wenen-caret-v1";
+
+function snapEndInfo(node, offset) {
+  const block = directBlock(node, offset);
+  if (!block) return null;
+  let index = paragraphTextIndex(block, node, offset);
+  if (index == null) {
+    const { text } = collectBlockSegments(block);
+    index = offset === 0 ? 0 : text.length;
+  }
+  return { para: [...editor.children].indexOf(block), index };
+}
+
+function saveCaretPos() {
+  try {
+    const sel = window.getSelection();
+    if (!sel || !sel.anchorNode || !editor.contains(sel.anchorNode)) return;
+    const anchor = snapEndInfo(sel.anchorNode, sel.anchorOffset);
+    const focus = snapEndInfo(sel.focusNode, sel.focusOffset);
+    if (!anchor || !focus) return;
+    localStorage.setItem(CARET_KEY, JSON.stringify({ aPara: anchor.para, aIdx: anchor.index, fPara: focus.para, fIdx: focus.index }));
+  } catch {
+    /* 静默跳过 */
+  }
+}
+
+function restoreCaretPos() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CARET_KEY) || "null");
+    if (!raw) return;
+    const point = (paraIdx, idx, preferEnd) => {
+      const block = editor.children[Math.min(Math.max(paraIdx | 0, 0), editor.children.length - 1)];
+      if (!block) return null;
+      const { text, segments } = collectBlockSegments(block);
+      const clamped = Math.min(Math.max(idx | 0, 0), text.length);
+      return pointForOffset(segments, clamped, preferEnd);
+    };
+    const anchorPt = point(raw.aPara, raw.aIdx, false);
+    const focusPt = point(raw.fPara, raw.fIdx, true);
+    if (!anchorPt || !focusPt) return;
+    const sel = window.getSelection();
+    const reversed = raw.fPara < raw.aPara || (raw.fPara === raw.aPara && raw.fIdx < raw.aIdx);
+    if (reversed) sel.setBaseAndExtent(focusPt.node, focusPt.offset, anchorPt.node, anchorPt.offset);
+    else sel.setBaseAndExtent(anchorPt.node, anchorPt.offset, focusPt.node, focusPt.offset);
+    updateActive();
+  } catch {
+    /* 静默跳过 */
+  }
+}
+
 function scheduleSave() {
   dirty = true;
   setSaveState("saving");
@@ -429,6 +492,15 @@ function scheduleSave() {
 }
 
 /* ---------- 字数与占位符 ---------- */
+
+function updateSelectionCount() {
+  const sel = window.getSelection();
+  if (sel && !sel.isCollapsed && sel.toString()) {
+    countEl.textContent = t("countSelected", { chars: formatNumber(countNonWs(sel.toString())) });
+    return;
+  }
+  updateCount();
+}
 
 function updateCount() {
   const cache = getDocCache();
@@ -1060,6 +1132,7 @@ editor.addEventListener("focus", () => {
 });
 
 editor.addEventListener("blur", () => {
+  saveCaretPos();
   editor.classList.remove("is-focused");
   clearActive();
   scheduleHideCaret();
@@ -1089,7 +1162,7 @@ editor.addEventListener("compositionend", () => {
 editor.addEventListener("input", (e) => {
   bumpDocVersion();
   if (!composing && !e.isComposing) {
-    updateCount();
+    updateSelectionCount();
     updateActive();
   }
   scheduleCaretRefresh();
@@ -1284,6 +1357,7 @@ document.addEventListener("selectionchange", () => {
   }
   const sel = window.getSelection();
   if (!sel?.anchorNode || !editor.contains(sel.anchorNode)) {
+    updateCount();
     scheduleHideCaret();
     return;
   }
@@ -1293,6 +1367,7 @@ document.addEventListener("selectionchange", () => {
     return;
   }
   updateActive();
+  updateSelectionCount();
   scheduleCaretRefresh();
   if (keyboardNav) requestAnimationFrame(maybeTypewriterScroll);
 });
@@ -1313,6 +1388,7 @@ window.addEventListener(
 function leaveEditing() {
   const sel = window.getSelection();
   if (sel && sel.rangeCount) sel.removeAllRanges();
+  updateCount();
   const active = document.activeElement;
   if (active === editor || active === titleInput) active.blur();
   editor.classList.remove("is-focused");
@@ -1335,6 +1411,7 @@ titleInput.addEventListener("focus", () => {
 });
 
 titleInput.addEventListener("blur", () => {
+  updateCount();
   scheduleHideCaret();
   maybeLoadExternalOnBlur();
 });
@@ -1706,6 +1783,18 @@ function downloadExport(kind) {
 
 document.getElementById("downloadBtn").addEventListener("click", () => downloadExport("txt"));
 document.getElementById("downloadMdBtn").addEventListener("click", () => downloadExport("md"));
+
+const fullscreenBtn = document.getElementById("fullscreenBtn");
+
+function syncFullscreenBtn() {
+  if (fullscreenBtn) fullscreenBtn.textContent = t(document.fullscreenElement ? "fullscreenExit" : "fullscreenBtn");
+}
+
+fullscreenBtn?.addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else document.documentElement.requestFullscreen?.().catch(() => {});
+});
+document.addEventListener("fullscreenchange", syncFullscreenBtn);
 
 /* ---------- 本地快照历史：仅手动保存，最多 5 份 ---------- */
 
@@ -2428,6 +2517,7 @@ if (
 function persistNow() {
   saveNow();
   saveScrollPos();
+  saveCaretPos();
 }
 
 window.addEventListener("beforeunload", persistNow);
@@ -2505,6 +2595,7 @@ updateCount();
 updateSegThumbs(false);
 clearTimeout(window.__wenenReadyTimer);
 document.body.classList.add("app-ready");
+restoreCaretPos();
 
 // 恢复上次滚动位置；注册离线缓存（失败不影响使用，字体等仍走网络回退）
 try {

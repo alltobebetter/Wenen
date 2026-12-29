@@ -1086,6 +1086,23 @@ html.modal-open body {
   font-variant-numeric: tabular-nums;
 }
 
+.about-github {
+  flex: none;
+  font-size: 12px;
+  color: var(--ink-soft);
+  text-decoration: none;
+  border-bottom: 1px solid var(--hairline-strong);
+  padding-bottom: 1px;
+  transition:
+    color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.about-github:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
 /* ---------- 文本工具（清理空行 / 查找 / 正则替换） ---------- */
 
 /* 每件工具是扁平行（与设置行同款语言）：发丝线分隔，不套外框 */
