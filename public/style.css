@@ -957,6 +957,11 @@ html.modal-open body {
   outline-offset: -2px;
 }
 
+/* 语言组有五项、占右列约 470px 的大半：只收紧该组钮的左右内边距，避免挤压标签列 */
+.segmented-lang button {
+  padding-inline: 8px;
+}
+
 .size-value {
   min-width: 3ch;
   text-align: center;
