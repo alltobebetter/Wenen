@@ -1078,43 +1078,70 @@ html.modal-open body {
   text-overflow: ellipsis;
 }
 
-/* 赞助区：整区在任一收款方式就绪前隐藏（JS 控制），就绪后按行出现 */
-.sponsor-head {
-  margin: 24px 2px 6px;
-}
-
-.sponsor-desc {
-  margin: 0 2px 4px;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--faint);
-}
-
-.sponsor-row {
-  display: flex;
+/* 赞助：与设置行统一的一行（标签+说明+尾部按钮），点按钮展开双码；整区在无收款素材时隐藏 */
+.sponsor-toggle {
+  display: inline-flex;
   align-items: center;
-  gap: 16px;
-  padding: 12px 2px;
-  border-top: 1px solid var(--hairline);
+  gap: 6px;
 }
 
-.sponsor-row[hidden] {
+.sponsor-toggle svg {
+  transition: transform 0.22s var(--ease-out);
+}
+
+.sponsor-toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.sponsor-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s var(--ease-out);
+}
+
+.sponsor-body.is-open {
+  grid-template-rows: 1fr;
+}
+
+.sponsor-body-inner {
+  overflow: hidden;
+  min-height: 0;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.sponsor-body.is-open .sponsor-body-inner {
+  opacity: 1;
+}
+
+.sponsor-qr-row {
+  display: flex;
+  justify-content: center;
+  gap: 36px;
+  padding: 18px 2px 22px;
+}
+
+.sponsor-qr-item {
+  margin: 0;
+  text-align: center;
+}
+
+.sponsor-qr-item[hidden] {
   display: none;
 }
 
-.sponsor-label {
-  flex: 1;
-  font-size: 13px;
-  color: var(--ink);
+.sponsor-qr-item figcaption {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--ink-soft);
 }
 
 .sponsor-qr {
-  flex: none;
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 12px;
+  width: 96px;
+  height: 96px;
+  border-radius: 16px;
   background: #fff;
   border: 1px solid var(--hairline);
   text-decoration: none;
@@ -1122,8 +1149,8 @@ html.modal-open body {
 }
 
 .sponsor-qr img {
-  width: 52px;
-  height: 52px;
+  width: 80px;
+  height: 80px;
   object-fit: contain;
 }
 

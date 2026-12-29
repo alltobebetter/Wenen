@@ -1955,7 +1955,7 @@ const sponsorSection = document.getElementById("sponsorSection");
 
 function maybeShowSponsor() {
   if (!sponsorSection) return;
-  const anyReady = document.querySelector("#sponsorSection .sponsor-row:not([hidden])");
+  const anyReady = document.querySelector("#sponsorSection [data-sponsor-row]:not([hidden])");
   if (anyReady) sponsorSection.hidden = false;
 }
 
@@ -1967,6 +1967,14 @@ document.querySelectorAll("[data-sponsor-qr]").forEach((img) => {
   };
   if (img.complete && img.naturalWidth > 0) show();
   else img.addEventListener("load", show);
+});
+
+const sponsorToggleBtn = document.getElementById("sponsorToggleBtn");
+const sponsorBody = document.getElementById("sponsorBody");
+
+sponsorToggleBtn?.addEventListener("click", () => {
+  const open = sponsorBody.classList.toggle("is-open");
+  sponsorToggleBtn.setAttribute("aria-expanded", String(open));
 });
 
 importFile?.addEventListener("change", async () => {

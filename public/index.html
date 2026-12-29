@@ -545,15 +545,29 @@
               </div>
 
               <div id="sponsorSection" hidden>
-                <p class="history-head sponsor-head" data-i18n="sponsorTitle">赞助</p>
-                <p class="sponsor-desc" data-i18n="sponsorDesc">如果这页纸对你有用，欢迎请作者喝杯咖啡。</p>
-                <div class="sponsor-row" data-sponsor-row hidden>
-                  <span class="sponsor-label" data-i18n="payWechat">微信支付</span>
-                  <a class="sponsor-qr" href="/sponsor/wechat.png" target="_blank" rel="noopener"><img data-sponsor-qr src="/sponsor/wechat.png" alt="" width="52" height="52" /></a>
+                <div class="setting">
+                  <div class="setting-text">
+                    <span class="row-label" data-i18n="sponsorTitle">赞助</span>
+                    <p class="setting-hint" data-i18n="sponsorDesc">如果这页纸对你有用，欢迎请作者喝杯咖啡。</p>
+                  </div>
+                  <button class="tool-run sponsor-toggle" id="sponsorToggleBtn" type="button" aria-expanded="false" aria-controls="sponsorBody">
+                    <span data-i18n="sponsorTitle">赞助</span>
+                    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+                  </button>
                 </div>
-                <div class="sponsor-row" data-sponsor-row hidden>
-                  <span class="sponsor-label" data-i18n="payAlipay">支付宝</span>
-                  <a class="sponsor-qr" href="/sponsor/alipay.png" target="_blank" rel="noopener"><img data-sponsor-qr src="/sponsor/alipay.png" alt="" width="52" height="52" /></a>
+                <div class="sponsor-body" id="sponsorBody">
+                  <div class="sponsor-body-inner">
+                    <div class="sponsor-qr-row">
+                      <figure class="sponsor-qr-item" data-sponsor-row hidden>
+                        <a class="sponsor-qr" href="/sponsor/wechat.png" target="_blank" rel="noopener"><img data-sponsor-qr src="/sponsor/wechat.png" alt="" width="80" height="80" /></a>
+                        <figcaption data-i18n="payWechat">微信支付</figcaption>
+                      </figure>
+                      <figure class="sponsor-qr-item" data-sponsor-row hidden>
+                        <a class="sponsor-qr" href="/sponsor/alipay.png" target="_blank" rel="noopener"><img data-sponsor-qr src="/sponsor/alipay.png" alt="" width="80" height="80" /></a>
+                        <figcaption data-i18n="payAlipay">支付宝</figcaption>
+                      </figure>
+                    </div>
+                  </div>
                 </div>
               </div>
             </section>
