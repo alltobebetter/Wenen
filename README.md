@@ -1,46 +1,95 @@
-# 纸上 Wenen
+<p align="center">
+  <img src="public/icons/icon.svg" alt="Wenen logo" width="88">
+</p>
 
-一个只有写作的文本编辑应用：一页暖纸、合适的字体、安静的输入。除此之外，没有工具栏。
+<h1 align="center">纸上 Wenen</h1>
 
-字体：思源宋体（Noto Serif SC）与霞鹜文楷（LXGW WenKai）由 Google Fonts 按字形切片懒加载；西文 Newsreader 自托管在 `public/fonts/`（拉丁子集，约 130KB，离线也能用）。
+<p align="center">
+  <em>“Where the waters end, sit and watch the clouds arise.”</em><br>
+  A distraction-free writing app: one warm page, and one person writing. Nothing else — no toolbar.
+</p>
 
-Newsreader 通过 `@font-face` 的 `ascent-override: 115%` / `descent-override: 29%` 对齐思源宋体的垂直度量（hhea 1160 / 290）。Chrome 用字体栈里首选字体的度量来计算 contenteditable / input 的光标高度和基线：不覆盖的话，思源宋体模式下光标会按 Newsreader 原生的 74% / 27% 计算，又短又偏下。离线回退到系统字体时也不会错位。
+<p align="center">
+  <strong>Read this in other languages:</strong>
+  <a href="README.md">English</a> |
+  <a href="README.zh-CN.md">简体中文</a> |
+  <a href="README.zh-TW.md">繁體中文</a>
+</p>
 
-排版依据：行宽约 700px 窄栏、字号 20px、行高 1.85（文楷 1.9）、暖白纸色避免纯黑纯白、细微纸纹；正文与面板次要文字的对比度均 ≥ 4.5:1。
+![The writing page](docs/screenshot.png)
 
-## 运行
+## Features
+
+- **A single quiet page** — a title and plain-text paragraphs on warm paper. No toolbar, no rich text, no images; paste and drop keep plain text only.
+- **Saves itself locally** — autosaved to this browser after every pause (also on blur, backgrounding and close), protected against cross-tab overwrites, with local snapshots taken before destructive actions so any page can be restored.
+- **Comfortable to write in** — global fonts (Noto Serif SC / LXGW WenKai, Newsreader for Latin), text size 16–26, light/night paper, focus dimming, typewriter scrolling, and an optional word goal shown in the corner.
+- **An animated caret** — title and body share one custom caret (soft / crisp / steady) in the spirit of VS Code: quick to arrive, gentle to settle, blinking only after a pause, and following IME composition.
+- **Text tools** — find with overlay highlights and a persistent find bar, regex replace with `$1`/`$2` groups, remove blank lines, strip leading spaces. Every tool change can be undone.
+- **Files** — export as `.txt` or `.md`, import `.txt`/`.md` (or drop a file onto the page), and print onto a clean white sheet.
+- **Trilingual interface** — 简体中文 / English / 繁體中文, following your browser language by default.
+- **Custom overlay scrollbar** — floats over the content without taking layout space, draggable, fading away when idle.
+- **Works offline** — installable PWA shell with network-first caching; your scroll position is restored on return.
+
+## Requirements
+
+- Node.js 18 or later (only for the tiny local static server)
+- A modern browser (Chrome, Edge, Firefox, Safari)
+
+No dependencies. No build step.
+
+## Quick start
 
 ```bash
-npm start   # 或 npm run dev（自动重载）
+git clone https://github.com/alltobebetter/Wenwen.git
+cd Wenwen
+npm start
 ```
 
-然后打开 http://localhost:5173
+Then open <http://localhost:5173>. For development, `npm run dev` restarts the server automatically on changes.
 
-## 行为
+## Usage
 
-- 文字在输入后 250ms 自动保存到 `localStorage`（`wenen-doc-v1`，当前数据版本 `v: 2`，兼容旧版文档）；失焦、切到后台、关闭页面时也会立即保存。
-- 段落模型：每个段落是一段纯文本，`Shift+Enter` 的段内换行存为 `\n`，交付给页面时用 `<br>` + 末尾占位 `<br>` 渲染，空段落是 `""`。
-- 粘贴、拖入只保留纯文本；`Ctrl/Cmd+B/I/U` 等富文本格式被屏蔽，编辑区里不会出现加粗、图片或外部样式。
-- 另一个标签页保存了新内容时，本页若没有未保存修改且光标不在编辑区，会自动跟随更新。
-- `Ctrl/Cmd+S` 立即保存；标题里按 `Enter` 跳到正文开头；点击纸面空白处退出编辑状态（失焦、清除选区、恢复全文清晰）。
-- 右下角的轻量面板里可换字体、字号（16–26）、光标动效、昼/夜纸、专注淡化、打字机滚动，并下载为 `.txt` 或清空本页（需二次确认）。
-- 光标动效仿 VS Code，参数按通用动效规范取"短而克制"（高频交互应几乎即时、100ms 量级；位置移动用强减速曲线、不弹跳；闪烁约 1Hz、亮暗各半、边缘柔化）。**标题和正文全局共用同一根自绘的 2px 光标**（只用文字本身的强调色，无光晕 / 阴影 / 余影）：标题输入框的原生光标同样隐藏，位置由隐藏镜像按 `selectionStart/End` 量出（支持横向滚动、选区活动端与中文组字）；从标题按 `Enter` 或点击切到正文（反之亦然）时光标会从旧位置平滑滑到新位置并过渡高度。打字时保持实心，停顿 500ms 后才开始闪。三种样式：
-  - **柔和**（默认）：130ms Material 3 "emphasized decelerate"（`cubic-bezier(0.05, 0.7, 0.1, 1)`）——起步就快、落位柔和减速，不弹跳；闪烁 0.55s 交替（一个来回 1.1s，亮暗各半，±165ms 淡入淡出后完全隐去）。
-  - **利落**：90ms ease-out 滑动，亮 500ms / 灭 500ms 硬切。
-  - **常亮**：同样的滑动，不闪。
-  - 拖选文字时活动端的光标过渡缩到 80ms 保持跟手；旧版本存下的「流光 / 柔和 / 利落」设置会自动迁移到这三档。
-  - 设置面板分段滑块 0.3s；面板出入场、按压反馈等其余微动效同样控制在 100–350ms 的常用区间。
-- 拼音组字（IME 预编辑）期间，自绘光标照常跟随拼音逐字滑动，不会切回系统默认光标，也不会失去滑动动效；有选区时，光标停在选区**活动端**（鼠标拖动 / Shift+方向键最后到达的那一端，可能是左侧也可能是右侧）并正常闪烁，拖选时滑动更快跟手。
-- 设置与工具是一个居中弹窗（`role="dialog"` + 遮罩、毛玻璃、滚动锁定并补偿滚动条宽度，Esc / 点遮罩 / × 关闭，Tab 在弹窗内循环，打开时聚焦关闭按钮、关闭后焦点回到「设置」）。分段选项有滑动选中态（滑块随选中项平移、宽度随文字长短伸缩），按钮按压缩放反馈；两枚与分段选择器同高（36px）的胶囊按钮「下载文件」「新建一页」。
-- 弹窗里有三件文本工具，改写正文后都可以「撤销」回到操作前：
-  - **清理空行**：删除所有空段落与只含空白的行（段内空行也会清掉），并报告清理数量。
-  - **清除段首空格**：去掉每一段开头的半角 / 全角空格与 Tab（段首换行与段内文字不动），报告处理的段数。
-  - **查找**：按正文纯文本匹配（不区分英文大小写），用叠加色块高亮命中、不改动 DOM；↑ / ↓ 或 Enter / Shift+Enter 在命中间跳转并滚动到可见处，计数显示 `当前 / 总数`。关闭弹窗后若仍有命中，高亮保留并在底部出现查找条（查询词、计数、上一个 / 下一个 / 关闭），正文继续编辑时高亮自动跟随重算。
-  - **正则替换**：填正则表达式与替换文本（支持 `$1`、`$2` 分组引用，可切换忽略大小写），全部替换并报告替换次数；正则写错会给出错误提示且不改动正文。
-- 系统开启「减少动态效果」时自动退回原生光标并关闭全部过渡 / 动画。
-- 打印/导出 PDF 时无论昼夜主题都是白底深色字。
+- Just start typing — saving is automatic, there is no save button to hunt for.
+- The quiet bar at the bottom shows the character count (and goal progress), the save state, and **Settings**, which opens a two-column panel: Appearance / Writing / Tools / File / About.
+- Typing a title and pressing Enter lands you at the start of the body.
 
-- 标题与正文之间有一条 1px 发丝分隔线，宽度撑满内容列（与标题、正文左右边缘对齐的 652px，不缩成短线、也不铺满整屏；符合 Material 等设计系统「分隔线占满所在容器宽度」的做法），上 14px / 下 24px 留白；打印时同样输出为浅色细线。
-- 昼/夜主题切换使用 View Transitions API 做整页交叉淡化（约 280ms，`cubic-bezier(0.4, 0, 0.2, 1)`，Material fade-through 的思路：旧画面淡出、新画面淡入，不旋转、不位移、不做圆形扩散）；切换瞬间暂停各元素自带的颜色过渡，避免新快照拍到旧颜色。不支持 View Transitions 的系统开启「减少动态效果」时，退回各元素原有的 CSS 颜色过渡。
+### Shortcuts
 
-文字只保存在这台设备的浏览器里。
+| Keys | Action |
+|---|---|
+| `Ctrl/Cmd + S` | Save now |
+| `Ctrl/Cmd + ]` | Insert a full-width indent (Tab itself moves focus) |
+| `Shift + Enter` | Line break inside a paragraph |
+| `Enter` (in title) | Jump to the start of the body |
+| `↑` / `↓` or `Enter` / `Shift + Enter` | Previous / next find match |
+
+## Configuration
+
+| Variable | Default | Description |
+|---|---|---|
+| `PORT` | `5173` | Port for the local server |
+
+Everything else — document, settings, snapshots, scroll position — lives in this browser's `localStorage`. Clearing site data removes it all.
+
+## Project structure
+
+```
+server.js               zero-dependency static file server
+public/
+  index.html            the page and the settings panel
+  app.js                editor, caret, tools, storage, scrollbar
+  i18n.js               zh / en / tw dictionaries and locale helpers
+  style.css             paper theme, motion, print styles
+  sw.js                 offline shell cache (network-first)
+  manifest.webmanifest  PWA manifest
+  icons/icon.svg        app icon (rounded triangle outline)
+docs/screenshot.png     screenshot above
+```
+
+## Privacy
+
+Your words never leave this device: no account, no sync, no analytics. The only network requests are the page itself and, on first use, the Chinese font slices from Google Fonts (loaded by unicode-range as needed; the Latin font is self-hosted).
+
+## Contributing
+
+Issues and pull requests are welcome. Please keep the project dependency-free and consistent with its quiet philosophy: if a feature needs a toolbar, it probably belongs elsewhere.
