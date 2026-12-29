@@ -16,6 +16,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#f7f4ed" />
     <link rel="stylesheet" href="/style.css" />
+    <noscript><style>.stage, .hud, .findbar, .panel, .scrollbar-overlay, .tool-status { visibility: visible !important; }</style></noscript>
   </head>
   <body>
     <script>
@@ -536,6 +537,12 @@
       <div class="scrollbar-thumb" id="scrollbarThumb"></div>
     </div>
 
+    <script>
+      // 兜底揭开：模块正常执行会提前清除此计时；模块加载失败时 1.5 秒后展示静态页面
+      window.__wenenReadyTimer = setTimeout(function () {
+        document.body.classList.add("app-ready");
+      }, 1500);
+    </script>
     <script type="module" src="/app.js"></script>
   </body>
 </html>

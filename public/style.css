@@ -48,6 +48,21 @@ html.custom-scrollbar::-webkit-scrollbar {
   display: none;
 }
 
+/* 就绪前先藏界面：数据由模块从 localStorage 填入，直接画会先闪「无题」空状态；
+   模块就绪后加 .app-ready 揭开（另有内联脚本 1.5 秒兜底与 noscript 兜底） */
+.stage,
+.hud,
+.findbar,
+.panel,
+.scrollbar-overlay,
+.tool-status {
+  visibility: hidden;
+}
+
+body.app-ready :is(.stage, .hud, .findbar, .panel, .scrollbar-overlay, .tool-status) {
+  visibility: visible;
+}
+
 .scrollbar-overlay {
   position: fixed;
   top: 0;
@@ -230,8 +245,6 @@ input:focus-visible {
   margin-inline: auto;
   /* 底部留足空白：打字机滚动能把最后一行带到视口 42% 处，而不是卡在底部 */
   padding: clamp(36px, 5vh, 48px) clamp(20px, 4vw, 24px) 45vh;
-  /* 入场：整栏淡入，标题轻微上浮；编辑区不做位移，避免光标错位感 */
-  animation: sheet-in 0.35s var(--ease-in-out) both;
 }
 
 @keyframes sheet-in {
@@ -254,6 +267,15 @@ input:focus-visible {
   }
 }
 
+/* 入场动画在界面就绪揭开时才触发（整栏淡入，标题轻微上浮；编辑区不做位移） */
+body.app-ready .sheet {
+  animation: sheet-in 0.35s var(--ease-in-out) both;
+}
+
+body.app-ready .title {
+  animation: rise-in 0.35s var(--ease-in-out) both;
+}
+
 .title {
   width: 100%;
   margin: 0 0 14px;
@@ -270,7 +292,6 @@ input:focus-visible {
   /* 标题同样使用自绘光标（见下方 .caret），原生光标平时隐藏 */
   caret-color: transparent;
   transition: color 0.3s ease;
-  animation: rise-in 0.35s var(--ease-in-out) both;
 }
 
 /* 标题聚焦只靠光标提示，不画整圈描边 */

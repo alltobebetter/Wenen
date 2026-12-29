@@ -2503,6 +2503,8 @@ applySettings();
 loadDocument();
 updateCount();
 updateSegThumbs(false);
+clearTimeout(window.__wenenReadyTimer);
+document.body.classList.add("app-ready");
 
 // 恢复上次滚动位置；注册离线缓存（失败不影响使用，字体等仍走网络回退）
 try {
