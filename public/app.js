@@ -1,4 +1,4 @@
-import { t, setLocale, applyLocale, inferLocale, formatNumber, getSeedParagraphs, formatHistoryMeta, HTML_LANG } from "./i18n.js";
+import { t, setLocale, applyLocale, inferLocale, formatNumber, getSeedParagraphs, formatHistoryMeta, HTML_LANG, LANGUAGES, pad } from "./i18n.js";
 
 const DOC_KEY = "wenen-doc-v1";
 const SETTINGS_KEY = "wenen-settings-v1";
@@ -16,6 +16,7 @@ const sizeUpBtn = document.getElementById("sizeUp");
 const goalValueEl = document.getElementById("goalValue");
 const goalDownBtn = document.getElementById("goalDown");
 const goalUpBtn = document.getElementById("goalUp");
+const setButtons = [...document.querySelectorAll("[data-set]")];
 const sheetEl = paper.querySelector(".sheet");
 const caretLayer = document.getElementById("caretLayer");
 const caretEl = document.getElementById("caret");
@@ -33,12 +34,6 @@ const BLOCK_TAGS = new Set([
 
 // 首次打开（localStorage 里还没有文档）时的示例页：按当前界面语言出厂，
 // 只在 loadDocument 走种子分支时取词；已保存的文档是用户内容，不随语言切换
-function seedTitleText() {
-  return t("seedTitle");
-}
-function seedParagraphsList() {
-  return getSeedParagraphs();
-}
 
 const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 let reducedMotion = motionQuery.matches;
@@ -64,13 +59,7 @@ const FONT_VALUES = new Set(["serif", "wenkai"]);
 const THEME_VALUES = new Set(["light", "night"]);
 const TOGGLE_VALUES = new Set(["on", "off"]);
 const CARET_VALUES = new Set(["soft", "classic", "solid"]);
-const LANG_VALUES = new Set(["zh", "en", "tw"]);
-
-// 无存档 / 存档里语言非法或缺失时的缺省语言：按浏览器语言推断（en 开头→en，
-// zh-TW/zh-HK 开头→tw，其余→zh），见 i18n.js 的 inferLocale
-function inferredLang() {
-  return inferLocale(typeof navigator !== "undefined" ? navigator.language : "");
-}
+// 无存档 / 存档里语言非法或缺失时的缺省语言：按浏览器语言推断（见 i18n.js 的 inferLocale）
 // 旧版本存下的光标样式名（流光 / 柔和 / 利落）迁移到现在的三档
 const LEGACY_CARET = { glow: "soft", smooth: "soft", blink: "classic" };
 const SIZE_MIN = 16;
@@ -79,9 +68,9 @@ const SIZE_MAX = 26;
 // 存储里的值可能来自旧版本、手动修改或损坏的 JSON：逐项校验，不合法的回退到默认值
 function normalizeSettings(raw) {
   const next = { ...DEFAULT_SETTINGS };
-  next.lang = inferredLang();
+  next.lang = inferLocale(typeof navigator !== "undefined" ? navigator.language : "");
   if (!raw || typeof raw !== "object") return next;
-  if (LANG_VALUES.has(raw.lang)) next.lang = raw.lang;
+  if (LANGUAGES.includes(raw.lang)) next.lang = raw.lang;
   if (FONT_VALUES.has(raw.font)) next.font = raw.font;
   if (THEME_VALUES.has(raw.theme)) next.theme = raw.theme;
   if (TOGGLE_VALUES.has(raw.focus)) next.focus = raw.focus;
@@ -131,7 +120,7 @@ function applySettings() {
   sizeDownBtn.disabled = settings.size <= SIZE_MIN;
   sizeUpBtn.disabled = settings.size >= SIZE_MAX;
 
-  document.querySelectorAll("[data-set]").forEach((btn) => {
+  setButtons.forEach((btn) => {
     const on = settings[btn.dataset.set] === btn.dataset.value;
     btn.classList.toggle("is-on", on);
     btn.setAttribute("aria-pressed", String(on));
@@ -228,6 +217,14 @@ function bumpDocVersion() {
   docCache = null;
 }
 
+function countNonWs(text) {
+  let n = 0;
+  for (const ch of text) {
+    if (!/\s/.test(ch)) n += 1;
+  }
+  return n;
+}
+
 function getDocCache() {
   if (docCache && docCache.version === docVersion) return docCache;
   const blocks = serialize();
@@ -235,9 +232,7 @@ function getDocCache() {
   let hasText = false;
   for (const block of blocks) {
     if (block.trim()) hasText = true;
-    for (const ch of block) {
-      if (!/\s/.test(ch)) count += 1;
-    }
+    count += countNonWs(block);
   }
   docCache = { version: docVersion, blocks, count, empty: !hasText };
   return docCache;
@@ -276,6 +271,15 @@ function normalizeParagraphs(input, legacy) {
   });
 }
 
+function backupRawDoc(rawDoc) {
+  if (!rawDoc) return;
+  try {
+    localStorage.setItem("wenen-doc-backup-v1", rawDoc);
+  } catch {
+    /* 静默跳过 */
+  }
+}
+
 function loadDocument() {
   let doc = null;
   const rawDoc = localStorage.getItem(DOC_KEY);
@@ -283,13 +287,7 @@ function loadDocument() {
     doc = JSON.parse(rawDoc || "null");
   } catch {
     // 解析失败先留一份原始备份，再走种子文档，避免原串被直接覆盖丢失
-    if (rawDoc) {
-      try {
-        localStorage.setItem("wenen-doc-backup-v1", rawDoc);
-      } catch {
-        /* 静默跳过 */
-      }
-    }
+    backupRawDoc(rawDoc);
     doc = null;
   }
 
@@ -309,15 +307,9 @@ function loadDocument() {
     }
   }
 
-  if (rawDoc) {
-    try {
-      localStorage.setItem("wenen-doc-backup-v1", rawDoc);
-    } catch {
-      /* 静默跳过 */
-    }
-  }
-  titleInput.value = seedTitleText();
-  renderParagraphs(seedParagraphsList());
+  backupRawDoc(rawDoc);
+  titleInput.value = t("seedTitle");
+  renderParagraphs(getSeedParagraphs());
   saveNow();
   refreshCaret(false);
   refreshFind({ resetIndex: true });
@@ -366,10 +358,6 @@ function maybeLoadExternalOnBlur() {
     loadDocument();
     updateCount();
   }, 0);
-}
-
-function pad(n) {
-  return String(n).padStart(2, "0");
 }
 
 function saveNow() {
@@ -444,10 +432,7 @@ function scheduleSave() {
 
 function updateCount() {
   const cache = getDocCache();
-  let titleCount = 0;
-  for (const ch of titleInput.value) {
-    if (!/\s/.test(ch)) titleCount += 1;
-  }
+  const titleCount = countNonWs(titleInput.value);
   const chars = cache.count + titleCount;
   countEl.textContent = settings.goal > 0
     ? t("countWithGoal", { chars: formatNumber(chars), goal: formatNumber(settings.goal) })
@@ -1109,6 +1094,7 @@ editor.addEventListener("input", (e) => {
   }
   scheduleCaretRefresh();
   if (!composing && !e.isComposing) requestAnimationFrame(maybeTypewriterScroll);
+  if (findInput.value.trim()) scheduleFindRefresh(false);
   scheduleSave();
 });
 
@@ -1411,6 +1397,16 @@ panelTabs.forEach((tab, index) => {
   });
 });
 
+function commitSettings() {
+  applySettings();
+  saveSettings();
+}
+
+function stepSetting(key, delta, min, max) {
+  settings[key] = Math.min(max, Math.max(min, settings[key] + delta));
+  commitSettings();
+}
+
 /* 主题切换用 View Transitions API 做一次整页交叉淡化（约 280ms，Material 的 fade-through 思路：
    旧画面淡出、新画面淡入，避免十几种颜色各自以不同速度渐变而显得零碎）。
    切换期间暂停各元素自带的颜色过渡，否则新快照会拍到过渡起点（旧颜色）。
@@ -1418,8 +1414,7 @@ panelTabs.forEach((tab, index) => {
 function setThemeWithTransition(nextTheme) {
   const commit = () => {
     settings.theme = nextTheme;
-    applySettings();
-    saveSettings();
+    commitSettings();
   };
   if (typeof document.startViewTransition !== "function" || reducedMotion) {
     commit();
@@ -1435,7 +1430,7 @@ function setThemeWithTransition(nextTheme) {
   });
 }
 
-document.querySelectorAll("[data-set]").forEach((btn) => {
+setButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     const key = btn.dataset.set;
     const value = btn.dataset.value;
@@ -1446,37 +1441,15 @@ document.querySelectorAll("[data-set]").forEach((btn) => {
       return;
     }
     settings[key] = value;
-    applySettings();
-    saveSettings();
+    commitSettings();
     updateSegThumbs(true);
   });
 });
 
-sizeDownBtn.addEventListener("click", () => {
-  settings.size = Math.max(SIZE_MIN, settings.size - 1);
-  applySettings();
-  saveSettings();
-});
-
-sizeUpBtn.addEventListener("click", () => {
-  settings.size = Math.min(SIZE_MAX, settings.size + 1);
-  applySettings();
-  saveSettings();
-});
-
-goalDownBtn?.addEventListener("click", () => {
-  settings.goal = Math.max(0, settings.goal - 500);
-  applySettings();
-  saveSettings();
-  updateCount();
-});
-
-goalUpBtn?.addEventListener("click", () => {
-  settings.goal = Math.min(10000, settings.goal + 500);
-  applySettings();
-  saveSettings();
-  updateCount();
-});
+sizeDownBtn.addEventListener("click", () => stepSetting("size", -1, SIZE_MIN, SIZE_MAX));
+sizeUpBtn.addEventListener("click", () => stepSetting("size", 1, SIZE_MIN, SIZE_MAX));
+goalDownBtn.addEventListener("click", () => stepSetting("goal", -500, 0, 10000));
+goalUpBtn.addEventListener("click", () => stepSetting("goal", 500, 0, 10000));
 
 /* ---------- 设置与工具弹窗：开关、焦点管理 ---------- */
 
@@ -1643,19 +1616,18 @@ function downloadTextFile(filename, content) {
   a.remove();
 }
 
-document.getElementById("downloadBtn").addEventListener("click", () => {
+function downloadExport(kind) {
   const title = titleInput.value.trim();
   const body = plainText().trim();
-  const content = `${[title, body].filter(Boolean).join("\n\n")}\n`;
-  downloadTextFile(`${safeFileName(title)}.txt`, content);
-});
+  if (kind === "md") {
+    downloadTextFile(`${safeFileName(title)}.md`, `${title ? `# ${title}\n\n` : ""}${body}\n`);
+  } else {
+    downloadTextFile(`${safeFileName(title)}.txt`, `${[title, body].filter(Boolean).join("\n\n")}\n`);
+  }
+}
 
-document.getElementById("downloadMdBtn").addEventListener("click", () => {
-  const title = titleInput.value.trim();
-  const body = plainText().trim();
-  const content = `${title ? `# ${title}\n\n` : ""}${body}\n`;
-  downloadTextFile(`${safeFileName(title)}.md`, content);
-});
+document.getElementById("downloadBtn").addEventListener("click", () => downloadExport("txt"));
+document.getElementById("downloadMdBtn").addEventListener("click", () => downloadExport("md"));
 
 /* ---------- 本地快照历史：仅手动保存，最多 5 份 ---------- */
 
@@ -1724,7 +1696,7 @@ function renderHistoryList() {
     const row = document.createElement("div");
     row.className = "history-item";
     const d = new Date(h.at);
-    const chars = [...plainText(h.paragraphs).replace(/\s/g, "")].length;
+    const chars = countNonWs(plainText(h.paragraphs));
     const meta = document.createElement("span");
     meta.className = "history-meta";
     meta.textContent = formatHistoryMeta(d, h.title || t("untitled"), chars);
@@ -1755,14 +1727,19 @@ historyListEl?.addEventListener("click", (e) => {
           delBtn.classList.remove("is-confirming");
           delBtn.textContent = t("historyDelete");
         }
-      }, 2800);
+      }, 4000);
       return;
     }
+    const delIndex = Number(delBtn.dataset.deleteIndex);
     const list = loadHistory();
-    list.splice(Number(delBtn.dataset.deleteIndex), 1);
+    list.splice(delIndex, 1);
     saveHistory(list);
     renderHistoryList();
     setToolStatusKey("historyDeleted", null);
+    // 焦点落到下一条同位按钮，列表空了则落到「保存」按钮，不掉回 body
+    const nextDel = historyListEl.querySelector(`[data-delete-index="${Math.min(delIndex, list.length - 1)}"]`);
+    if (nextDel) nextDel.focus({ preventScroll: true });
+    else document.getElementById("saveSnapshotBtn")?.focus({ preventScroll: true });
     return;
   }
   const btn = e.target.closest("[data-restore-index]");
@@ -1875,7 +1852,7 @@ let findActive = 0;
 let findbarShown = false;
 const MAX_FIND_HITS = 400;
 
-/* ---- 工具状态条与撤销 ---- */
+/* ---- 工具状态条 ---- */
 
 // 状态条按词条 + 参数记账（而不是存已翻译好的整句），语言切换时能用 repaintToolStatus 重新取词
 let toolStatusState = null;
@@ -1930,7 +1907,7 @@ function applyToolParagraphs(paragraphs) {
 }
 
 // 三件工具共用的提交尾巴：应用 → 状态提示 → 刷新查找
-function commitToolChange(before, after, messageKey, messageParams) {
+function commitToolChange(after, messageKey, messageParams) {
   applyToolParagraphs(after);
   setToolStatusKey(messageKey, messageParams);
   refreshFind({ resetIndex: true });
@@ -1960,7 +1937,7 @@ function cleanBlankLines() {
     setToolStatusKey("cleanBlankNone", null);
     return;
   }
-  commitToolChange(before, after, "cleanBlankDone", { n: removed });
+  commitToolChange(after, "cleanBlankDone", { n: removed });
 }
 
 cleanBlankBtn.addEventListener("click", cleanBlankLines);
@@ -1982,7 +1959,7 @@ function trimLeadingSpaces() {
     setToolStatusKey("trimLeadNone", null);
     return;
   }
-  commitToolChange(before, after, "trimLeadDone", { n: changed });
+  commitToolChange(after, "trimLeadDone", { n: changed });
 }
 
 trimLeadBtn.addEventListener("click", trimLeadingSpaces);
@@ -2019,7 +1996,7 @@ function runRegexReplace() {
     setToolStatusKey("regexNoMatch", null);
     return;
   }
-  commitToolChange(before, after, "regexDone", { n: total });
+  commitToolChange(after, "regexDone", { n: total });
 }
 
 regexRunBtn.addEventListener("click", runRegexReplace);
@@ -2240,17 +2217,11 @@ findInput.addEventListener("keydown", (e) => {
   }
 });
 
-findPrevBtn.addEventListener("click", () => goToFind(-1));
-findNextBtn.addEventListener("click", () => goToFind(1));
-findbarPrev.addEventListener("click", () => goToFind(-1));
-findbarNext.addEventListener("click", () => goToFind(1));
+[findPrevBtn, findbarPrev].forEach((btn) => btn.addEventListener("click", () => goToFind(-1)));
+[findNextBtn, findbarNext].forEach((btn) => btn.addEventListener("click", () => goToFind(1)));
 findbarClose.addEventListener("click", clearFind);
 
-// 正文变化（打字、撤销、新建一页等）时，查找高亮跟随更新
-editor.addEventListener("input", () => {
-  if (findInput.value.trim()) scheduleFindRefresh(false);
-});
-
+// 正文变化（打字、新建一页等）时，查找高亮跟随更新（已并入 editor 的 input 处理器）
 /* ---------- 自定义全局滚动条（overlay 拇指，不占布局空间；就绪后才隐藏原生条） ---------- */
 
 const scrollbarOverlay = document.getElementById("scrollbarOverlay");
@@ -2376,20 +2347,16 @@ if (
 
 /* ---------- 初始化 ---------- */
 
-window.addEventListener("beforeunload", () => {
+function persistNow() {
   saveNow();
   saveScrollPos();
-});
+}
+
+window.addEventListener("beforeunload", persistNow);
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") {
-    saveNow();
-    saveScrollPos();
-  }
+  if (document.visibilityState === "hidden") persistNow();
 });
-window.addEventListener("pagehide", () => {
-  saveNow();
-  saveScrollPos();
-});
+window.addEventListener("pagehide", persistNow);
 // 从 bfcache 恢复时重新校验外部版本
 window.addEventListener("pageshow", (e) => {
   if (!e.persisted || storedDocTs() <= lastSavedAt) return;

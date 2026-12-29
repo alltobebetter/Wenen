@@ -22,7 +22,7 @@ const MONTH_ABBR_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "
 /* 字典键一一对应三语；zh 为基准文案（与改造前界面一字不动），
    tw 用台湾用词（設定、搜尋、字型、檔案、恢復、游標、捲動、儲存、介面等），
    不是简转繁字形。seedParagraphs 是首次打开时的示例页内容，随界面语言一起出厂。 */
-export const messages = {
+const messages = {
   zh: {
     docTitle: "纸上 · Wenen",
     docDesc: "一页暖纸，一个人写字。除此之外，没有工具栏。",
@@ -423,10 +423,6 @@ function browserLang() {
 
 let current = inferLocale(browserLang());
 
-export function getLocale() {
-  return current;
-}
-
 export function setLocale(locale) {
   if (LANGUAGES.includes(locale)) current = locale;
   return current;
@@ -449,7 +445,7 @@ export function getSeedParagraphs() {
   return [...list];
 }
 
-function pad2(n) {
+export function pad(n) {
   return String(n).padStart(2, "0");
 }
 
@@ -457,14 +453,11 @@ function pad2(n) {
    en 用「Sep 5, HH:MM」式（月份缩写 + 不补零的日）。HH:MM 均为本地时间。 */
 export function formatHistoryMeta(date, title, chars) {
   const d = date instanceof Date ? date : new Date(date);
-  const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-  if (current === "en") {
-    return t("historyMeta", { month: MONTH_ABBR_EN[d.getMonth()], day: d.getDate(), time, title, chars: String(chars) });
-  }
-  if (current === "tw") {
-    return t("historyMeta", { month: d.getMonth() + 1, day: d.getDate(), time, title, chars: String(chars) });
-  }
-  return t("historyMeta", { month: pad2(d.getMonth() + 1), day: pad2(d.getDate()), time, title, chars: String(chars) });
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const month =
+    current === "en" ? MONTH_ABBR_EN[d.getMonth()] : current === "zh" ? pad(d.getMonth() + 1) : d.getMonth() + 1;
+  const day = current === "zh" ? pad(d.getDate()) : d.getDate();
+  return t("historyMeta", { month, day, time, title, chars: String(chars) });
 }
 
 /* 把当前语言刷到 DOM：静态文本 / placeholder / aria-label / title 属性，

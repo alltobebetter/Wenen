@@ -28,11 +28,7 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-body[data-theme="night"] {
-  color-scheme: dark;
-}
-
-/* 全局字体：body 统一切换，设置面板 / HUD / 查找条等全部跟随（仅正则框等极特殊处保留等宽） */
+/* 全局字体：body 统一切换，全部界面（含设置面板）跟随 */
 body[data-font="wenkai"] {
   --font-ui: var(--font-wenkai);
 }
@@ -167,6 +163,7 @@ body::after {
 }
 
 body[data-theme="night"] {
+  color-scheme: dark;
   --bg: #161310;
   --glow: rgba(255, 214, 150, 0.045);
   --ink: #e9dfc6;
@@ -233,15 +230,8 @@ input:focus-visible {
   margin-inline: auto;
   /* 底部留足空白：打字机滚动能把最后一行带到视口 42% 处，而不是卡在底部 */
   padding: clamp(36px, 5vh, 48px) clamp(20px, 4vw, 24px) 45vh;
-}
-
-/* 入场：整栏淡入，标题轻微上浮；编辑区不做位移，避免光标错位感 */
-.sheet {
+  /* 入场：整栏淡入，标题轻微上浮；编辑区不做位移，避免光标错位感 */
   animation: sheet-in 0.35s var(--ease-in-out) both;
-}
-
-.title {
-  animation: rise-in 0.35s var(--ease-in-out) both;
 }
 
 @keyframes sheet-in {
@@ -280,6 +270,7 @@ input:focus-visible {
   /* 标题同样使用自绘光标（见下方 .caret），原生光标平时隐藏 */
   caret-color: transparent;
   transition: color 0.3s ease;
+  animation: rise-in 0.35s var(--ease-in-out) both;
 }
 
 /* 标题聚焦只靠光标提示，不画整圈描边 */
@@ -741,7 +732,6 @@ html.modal-open body {
   width: 100%;
   min-height: 44px;
   padding: 9px 14px;
-  border: 0;
   border-radius: 999px;
   color: var(--ink-soft);
   font-size: 13.5px;
@@ -912,8 +902,6 @@ html.modal-open body {
   border-radius: 999px;
   /* 选中块只是一层淡墨，不描边、不投影 */
   background: color-mix(in srgb, var(--ink) 12%, transparent);
-  border: 0;
-  box-shadow: none;
   opacity: 0;
   pointer-events: none;
   z-index: 0;
@@ -1169,13 +1157,6 @@ html.modal-open body {
   caret-color: var(--accent);
 }
 
-.tool-input::placeholder {
-  color: var(--faint);
-  font-style: normal;
-  font-weight: 400;
-  opacity: 1;
-}
-
 .tool-input:focus,
 .tool-input:focus-visible {
   outline: none;
@@ -1189,7 +1170,6 @@ html.modal-open body {
   height: 40px;
   display: grid;
   place-items: center;
-  border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--ink-soft);
@@ -1224,7 +1204,6 @@ html.modal-open body {
   flex: none;
   min-height: 40px;
   padding: 0 14px;
-  border: 0;
   border-radius: 999px;
   background: transparent;
   font-size: 12.5px;
@@ -1314,7 +1293,6 @@ html.modal-open body {
   z-index: 30;
   display: flex;
   align-items: center;
-  gap: 10px;
   max-width: calc(100% - 32px);
   padding: 9px 18px;
   border-radius: 999px;

@@ -16,15 +16,19 @@
   <a href="README.zh-TW.md">繁體中文</a>
 </p>
 
+<p align="center">
+  <strong>Live demo:</strong> <a href="https://wenen.onnx.click">wenen.onnx.click</a>
+</p>
+
 ![The writing page](docs/screenshot-en.png)
 
 ## Features
 
 - **A single quiet page** — a title and plain-text paragraphs on warm paper. No toolbar, no rich text, no images; paste and drop keep plain text only.
-- **Saves itself locally** — autosaved to this browser after every pause (also on blur, backgrounding and close), protected against cross-tab overwrites, with local snapshots taken before destructive actions so any page can be restored.
+- **Saves itself locally** — autosaved to this browser after every pause (also on blur, backgrounding and close), protected against cross-tab overwrites. You can also save up to five snapshots manually and restore or delete them.
 - **Comfortable to write in** — global fonts (Noto Serif SC / LXGW WenKai, Newsreader for Latin), text size 16–26, light/night paper, focus dimming, typewriter scrolling, and an optional word goal shown in the corner.
 - **An animated caret** — title and body share one custom caret (soft / crisp / steady) in the spirit of VS Code: quick to arrive, gentle to settle, blinking only after a pause, and following IME composition.
-- **Text tools** — find with overlay highlights and a persistent find bar, regex replace with `$1`/`$2` groups, remove blank lines, strip leading spaces. Every tool change can be undone.
+- **Text tools** — find with overlay highlights and a persistent find bar, regex replace with `$1`/`$2` groups, remove blank lines, strip leading spaces.
 - **Files** — export as `.txt` or `.md`, import `.txt`/`.md` (or drop a file onto the page), and print onto a clean white sheet.
 - **Trilingual interface** — 简体中文 / English / 繁體中文, following your browser language by default.
 - **Custom overlay scrollbar** — floats over the content without taking layout space, draggable, fading away when idle.
