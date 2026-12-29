@@ -1516,7 +1516,6 @@ function closePanel({ restoreFocus = false } = {}) {
   panelToggle.setAttribute("aria-expanded", "false");
   resetNewPageConfirm();
   resetToolStatus();
-  clearToolUndo();
   if (panel.hidden) return;
 
   // 查找：弹窗关掉后，如果有关键词和命中，保留高亮并显示底部查找条
@@ -1836,7 +1835,6 @@ const regexCaseSwitch = document.getElementById("regexIgnoreCase");
 const regexRunBtn = document.getElementById("regexRun");
 const toolStatusEl = document.getElementById("toolStatus");
 const toolStatusText = document.getElementById("toolStatusText");
-const toolUndoBtn = document.getElementById("toolUndo");
 const findbar = document.getElementById("findbar");
 const findbarQuery = document.getElementById("findbarQuery");
 const findbarCount = document.getElementById("findbarCount");
@@ -1844,7 +1842,6 @@ const findbarPrev = document.getElementById("findbarPrev");
 const findbarNext = document.getElementById("findbarNext");
 const findbarClose = document.getElementById("findbarClose");
 
-let toolUndoState = null;
 let findMatches = [];
 let findTotal = 0;
 let findActive = 0;
@@ -1867,18 +1864,15 @@ function hideToolStatus() {
   }, reducedMotion ? 0 : 240);
 }
 
-function setToolStatusKey(key, params, { error = false, undo = false } = {}) {
-  toolStatusState = { key, params, error, undo };
+function setToolStatusKey(key, params, { error = false } = {}) {
+  toolStatusState = { key, params, error };
   clearTimeout(toolStatusHideTimer);
   toolStatusEl.hidden = false;
   toolStatusEl.classList.toggle("is-error", error);
   toolStatusText.textContent = t(key, params || undefined);
-  toolUndoBtn.hidden = !undo;
   requestAnimationFrame(() => toolStatusEl.classList.add("is-visible"));
-  // 带撤销动作与错误提示不自动消失；普通结果 6 秒后淡出（悬停时暂停计时）
-  if (!undo && !error) {
-    toolStatusHideTimer = setTimeout(hideToolStatus, 6000);
-  }
+  // 纯文本提示：普通结果约 3 秒后淡出，错误多留一会儿（悬停时暂停计时）
+  toolStatusHideTimer = setTimeout(hideToolStatus, error ? 5000 : 2800);
 }
 
 function repaintToolStatus() {
@@ -1890,19 +1884,14 @@ function resetToolStatus() {
   toolStatusState = null;
   toolStatusEl.classList.remove("is-error");
   toolStatusText.textContent = "";
-  toolUndoBtn.hidden = true;
   hideToolStatus();
-}
-
-function clearToolUndo() {
-  toolUndoState = null;
 }
 
 toolStatusEl.addEventListener("pointerenter", () => clearTimeout(toolStatusHideTimer));
 toolStatusEl.addEventListener("pointerleave", () => {
-  if (!toolStatusState || toolStatusState.undo || toolStatusState.error) return;
+  if (!toolStatusState) return;
   clearTimeout(toolStatusHideTimer);
-  toolStatusHideTimer = setTimeout(hideToolStatus, 2000);
+  toolStatusHideTimer = setTimeout(hideToolStatus, 1500);
 });
 
 // 工具改写了整篇正文：重新渲染段落、同步字数与保存，光标与专注淡化回到未编辑状态
@@ -1914,23 +1903,13 @@ function applyToolParagraphs(paragraphs) {
   saveNow();
 }
 
-// 三件工具共用的提交尾巴：存撤销快照 → 应用 → 状态提示 → 刷新查找
+// 三件工具共用的提交尾巴：先存历史快照兜底 → 应用 → 状态提示 → 刷新查找
 function commitToolChange(before, after, messageKey, messageParams) {
-  toolUndoState = { paragraphs: before, title: titleInput.value };
+  captureSnapshot();
   applyToolParagraphs(after);
-  setToolStatusKey(messageKey, messageParams, { undo: true });
+  setToolStatusKey(messageKey, messageParams);
   refreshFind({ resetIndex: true });
 }
-
-toolUndoBtn.addEventListener("click", () => {
-  if (!toolUndoState) return;
-  const state = toolUndoState;
-  toolUndoState = null;
-  titleInput.value = state.title;
-  applyToolParagraphs(state.paragraphs);
-  setToolStatusKey("undoDone", null);
-  refreshFind({ resetIndex: false });
-});
 
 /* ---- 清理空行 ---- */
 
