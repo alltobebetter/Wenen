@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="108" fill="#f7f4ed"/>
-  <circle cx="256" cy="138" r="28" fill="#29261f"/>
-  <path d="M106 330 A150 150 0 0 1 406 330 Z" fill="#a85b2a"/>
-  <rect x="106" y="360" width="300" height="30" rx="15" fill="#29261f"/>
+  <style>
+    path { stroke: #a85b2a; }
+    @media (prefers-color-scheme: dark) { path { stroke: #d99a5b; } }
+  </style>
+  <path d="M256 108 L400 394 L112 394 Z" fill="none" stroke-width="34" stroke-linejoin="round"/>
 </svg>
