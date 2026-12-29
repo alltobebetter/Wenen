@@ -1732,13 +1732,37 @@ function renderHistoryList() {
     btn.className = "tool-run";
     btn.textContent = t("historyRestore");
     btn.dataset.restoreIndex = String(i);
-    row.append(meta, btn);
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "tool-run is-danger";
+    delBtn.textContent = t("historyDelete");
+    delBtn.dataset.deleteIndex = String(i);
+    row.append(meta, btn, delBtn);
     frag.appendChild(row);
   });
   historyListEl.replaceChildren(frag);
 }
 
 historyListEl?.addEventListener("click", (e) => {
+  const delBtn = e.target.closest("[data-delete-index]");
+  if (delBtn) {
+    if (!delBtn.classList.contains("is-confirming")) {
+      delBtn.classList.add("is-confirming");
+      delBtn.textContent = t("historyDeleteConfirm");
+      setTimeout(() => {
+        if (delBtn.isConnected) {
+          delBtn.classList.remove("is-confirming");
+          delBtn.textContent = t("historyDelete");
+        }
+      }, 2800);
+      return;
+    }
+    const list = loadHistory();
+    list.splice(Number(delBtn.dataset.deleteIndex), 1);
+    saveHistory(list);
+    renderHistoryList();
+    return;
+  }
   const btn = e.target.closest("[data-restore-index]");
   if (!btn) return;
   const snap = loadHistory()[Number(btn.dataset.restoreIndex)];
@@ -1749,7 +1773,7 @@ historyListEl?.addEventListener("click", (e) => {
   renderHistoryList();
 });
 
-/* ---------- 导入 .txt / .md：覆盖前先存快照；Markdown 首行一级标题作标题 ---------- */
+/* ---------- 导入 .txt / .md：Markdown 首行一级标题作标题 ---------- */
 
 const importBtn = document.getElementById("importBtn");
 const importFile = document.getElementById("importFile");

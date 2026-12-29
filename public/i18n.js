@@ -140,6 +140,8 @@ export const messages = {
     importTooLarge: "文件过大，请拆分到 2MB 以内再导入",
     historyHead: "历史快照",
     historyRestore: "恢复",
+    historyDelete: "删除",
+    historyDeleteConfirm: "确认删除",
     historyMeta: "{month}月{day}日 {time} · {title}（{chars} 字）",
     seedTitle: "一页纸",
     seedParagraphs: [
@@ -265,6 +267,8 @@ export const messages = {
     importTooLarge: "File too large — split it to under 2 MB, then import again",
     historyHead: "History snapshots",
     historyRestore: "Restore",
+    historyDelete: "Delete",
+    historyDeleteConfirm: "Confirm delete",
     historyMeta: "{month} {day}, {time} · {title} ({chars} chars)",
     seedTitle: "A blank page",
     seedParagraphs: [
@@ -390,6 +394,8 @@ export const messages = {
     importTooLarge: "檔案過大，請拆分到 2MB 以內再匯入",
     historyHead: "歷史快照",
     historyRestore: "恢復",
+    historyDelete: "刪除",
+    historyDeleteConfirm: "確認刪除",
     historyMeta: "{month}月{day}日 {time} · {title}（{chars} 字）",
     seedTitle: "一頁紙",
     seedParagraphs: [

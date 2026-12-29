@@ -1024,12 +1024,12 @@ html.modal-open body {
 }
 
 /* 尾部按钮沿用工具行的文字按钮样式，仅危险态变红 */
-.file-row .tool-run.is-danger:hover {
+.tool-run.is-danger:hover {
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 
-.file-row .tool-run.is-danger.is-confirming {
+.tool-run.is-danger.is-confirming {
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
