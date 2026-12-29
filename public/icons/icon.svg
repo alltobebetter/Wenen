@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#f7f4ed"/>
-  <rect x="56" y="56" width="400" height="400" rx="48" fill="none" stroke="#e3dcc9" stroke-width="4"/>
-  <text x="256" y="352" font-family="serif" font-size="280" text-anchor="middle" fill="#a85b2a">文</text>
+  <rect width="512" height="512" rx="108" fill="#f7f4ed"/>
+  <circle cx="256" cy="138" r="28" fill="#29261f"/>
+  <path d="M106 330 A150 150 0 0 1 406 330 Z" fill="#a85b2a"/>
+  <rect x="106" y="360" width="300" height="30" rx="15" fill="#29261f"/>
 </svg>
