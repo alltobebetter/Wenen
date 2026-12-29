@@ -26,13 +26,13 @@
 
 - **A single quiet page** — a title and plain-text paragraphs on warm paper. No toolbar, no rich text, no images; paste and drop keep plain text only.
 - **Saves itself locally** — autosaved to this browser after every pause (also on blur, backgrounding and close), protected against cross-tab overwrites. You can also save up to five snapshots manually and restore or delete them.
-- **Comfortable to write in** — global fonts (Noto Serif SC / LXGW WenKai, Newsreader for Latin), text size 16–26, light/night paper, focus dimming, typewriter scrolling, and an optional word goal shown in the corner.
+- **Comfortable to write in** — global fonts (Noto Serif SC / LXGW WenKai, Newsreader for Latin), text size 16–26, light / night / system-following paper, focus dimming, typewriter scrolling, an optional word goal shown in the corner, and a fullscreen mode (in the Writing pane) that hides the browser UI.
 - **An animated caret** — title and body share one custom caret (soft / crisp / steady) in the spirit of VS Code: quick to arrive, gentle to settle, blinking only after a pause, and following IME composition.
 - **Text tools** — find with overlay highlights and a persistent find bar, regex replace with `$1`/`$2` groups, remove blank lines, strip leading spaces.
 - **Files** — export as `.txt` or `.md`, import `.txt`/`.md` (or drop a file onto the page), and print onto a clean white sheet.
-- **Trilingual interface** — 简体中文 / English / 繁體中文, following your browser language by default.
+- **Five-language interface** — 简体中文 / English / 繁體中文 / 日本語 / 한국어, following your browser language by default.
 - **Custom overlay scrollbar** — floats over the content without taking layout space, draggable, fading away when idle.
-- **Works offline** — installable PWA shell with network-first caching; your scroll position is restored on return.
+- **Works offline** — installable PWA shell with network-first caching; your caret and scroll position are restored on return.
 
 ## Requirements
 
@@ -54,7 +54,7 @@ Then open <http://localhost:5173>. For development, `npm run dev` restarts the s
 ## Usage
 
 - Just start typing — saving is automatic, there is no save button to hunt for.
-- The quiet bar at the bottom shows the character count (and goal progress), the save state, and **Settings**, which opens a two-column panel: Appearance / Writing / Tools / File / About.
+- The quiet bar at the bottom shows the character count (goal progress, or the selected-text count while text is selected), the save state, and **Settings**, which opens a two-column panel: Appearance / Writing / Tools / File / About.
 - Typing a title and pressing Enter lands you at the start of the body.
 
 ### Shortcuts
@@ -82,12 +82,14 @@ server.js               zero-dependency static file server
 public/
   index.html            the page and the settings panel
   app.js                editor, caret, tools, storage, scrollbar
-  i18n.js               zh / en / tw dictionaries and locale helpers
+  i18n.js               five-locale dictionaries and locale helpers
   style.css             paper theme, motion, print styles
   sw.js                 offline shell cache (network-first)
   manifest.webmanifest  PWA manifest
   icons/icon.svg        app icon (rounded triangle outline)
+  sponsor/              WeChat / Alipay QR codes (About pane)
 docs/screenshot*.png    screenshots (en / zh-CN / zh-TW)
+docs/promo/             promo screenshots and post draft
 ```
 
 ## Privacy
