@@ -507,11 +507,13 @@
           </div>
         </div>
 
-        <div class="tool-status" id="toolStatus" role="status" hidden>
-          <span id="toolStatusText"></span>
-        </div>
       </div>
     </section>
+
+    <!-- 全局 toast：不随设置弹窗关闭（触发的工具结果留在页面上自己淡出） -->
+    <div class="tool-status" id="toolStatus" role="status" hidden>
+      <span id="toolStatusText"></span>
+    </div>
 
     <!-- 自定义全局滚动条（overlay，不占布局空间；原生条在其就绪后隐藏） -->
     <div class="scrollbar-overlay" id="scrollbarOverlay" aria-hidden="true">

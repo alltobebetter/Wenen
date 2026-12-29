@@ -1301,12 +1301,12 @@ html.modal-open body {
   transform: scale(0.94);
 }
 
-/* 工具反馈 toast：悬浮在弹窗底部居中，不占布局高度（面板高度不再随提示跳变） */
+/* 工具反馈 toast：全局悬浮在视口底部居中（HUD 上方），不占布局高度；不随弹窗关闭 */
 .tool-status {
-  position: absolute;
+  position: fixed;
   left: 50%;
-  bottom: 16px;
-  z-index: 6;
+  bottom: 72px;
+  z-index: 30;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1519,7 +1519,7 @@ html.theme-switching *::after {
   }
 
   .tool-status {
-    bottom: 14px;
+    bottom: 64px;
   }
 
   .setting {

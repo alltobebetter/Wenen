@@ -1515,7 +1515,6 @@ function openPanel() {
 function closePanel({ restoreFocus = false } = {}) {
   panelToggle.setAttribute("aria-expanded", "false");
   resetNewPageConfirm();
-  resetToolStatus();
   if (panel.hidden) return;
 
   // 查找：弹窗关掉后，如果有关键词和命中，保留高亮并显示底部查找条
@@ -1884,13 +1883,6 @@ function setToolStatusKey(key, params, { error = false } = {}) {
 function repaintToolStatus() {
   if (!toolStatusState || toolStatusEl.hidden) return;
   toolStatusText.textContent = t(toolStatusState.key, toolStatusState.params || undefined);
-}
-
-function resetToolStatus() {
-  toolStatusState = null;
-  toolStatusEl.classList.remove("is-error");
-  toolStatusText.textContent = "";
-  hideToolStatus();
 }
 
 toolStatusEl.addEventListener("pointerenter", () => clearTimeout(toolStatusHideTimer));
