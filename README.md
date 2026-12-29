@@ -22,7 +22,9 @@
   <strong>Live demo:</strong> <a href="https://wenen.onnx.click">wenen.onnx.click</a>
 </p>
 
-![The writing page](docs/screenshot-en.png)
+<p align="center">
+  <img src="docs/screenshot-en.png" alt="The writing page" width="720">
+</p>
 
 <p align="center">
   <img src="docs/screenshot-dark.png" alt="Night paper" width="720"><br>

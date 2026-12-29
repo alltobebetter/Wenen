@@ -22,7 +22,9 @@
   <strong>ライブデモ:</strong> <a href="https://wenen.onnx.click">wenen.onnx.click</a>
 </p>
 
-![執筆ページ](docs/screenshot-ja.png)
+<p align="center">
+  <img src="docs/screenshot-ja.png" alt="執筆ページ" width="720">
+</p>
 
 <p align="center">
   <img src="docs/screenshot-dark.png" alt="夜の紙面" width="720"><br>

@@ -22,7 +22,9 @@
   <strong>線上預覽：</strong><a href="https://wenen.onnx.click">wenen.onnx.click</a>
 </p>
 
-![寫作頁面](docs/screenshot-zh-TW.png)
+<p align="center">
+  <img src="docs/screenshot-zh-TW.png" alt="寫作頁面" width="720">
+</p>
 
 <p align="center">
   <img src="docs/screenshot-dark.png" alt="深色紙面" width="720"><br>

@@ -22,7 +22,9 @@
   <strong>在线预览：</strong><a href="https://wenen.onnx.click">wenen.onnx.click</a>
 </p>
 
-![写作页面](docs/screenshot.png)
+<p align="center">
+  <img src="docs/screenshot.png" alt="写作页面" width="720">
+</p>
 
 <p align="center">
   <img src="docs/screenshot-dark.png" alt="深色纸面" width="720"><br>

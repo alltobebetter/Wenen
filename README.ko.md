@@ -22,7 +22,9 @@
   <strong>라이브 데모:</strong> <a href="https://wenen.onnx.click">wenen.onnx.click</a>
 </p>
 
-![쓰기 페이지](docs/screenshot-ko.png)
+<p align="center">
+  <img src="docs/screenshot-ko.png" alt="쓰기 페이지" width="720">
+</p>
 
 <p align="center">
   <img src="docs/screenshot-dark.png" alt="어두운 종이" width="720"><br>
