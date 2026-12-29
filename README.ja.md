@@ -118,3 +118,5 @@ docs/promo/             宣伝用スクリーンショットと投稿の下書�
 ## コントリビューション
 
 IssueとPull Requestを歓迎します。プロジェクトの依存関係ゼロと静かな哲学を保ってください ― ツールバーを必要とする機能は、たぶん別の場所に属します。
+
+<p align="center"><strong>LINUX DO:</strong> <a href="https://linux.do/">linux.do</a></p>

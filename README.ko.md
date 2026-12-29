@@ -118,3 +118,5 @@ docs/promo/             홍보용 스크린샷과 게시글 초안
 ## 기여
 
 이슈와 풀 리퀘스트를 환영합니다. 프로젝트의 무의존성과 조용한 철학을 유지해 주세요 ― 도구 모음이 필요한 기능은 아마 다른 곳에 어울립니다.
+
+<p align="center"><strong>LINUX DO:</strong> <a href="https://linux.do/">linux.do</a></p>

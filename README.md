@@ -118,3 +118,5 @@ Your words never leave this device: no account, no sync, no analytics. The only 
 ## Contributing
 
 Issues and pull requests are welcome. Please keep the project dependency-free and consistent with its quiet philosophy: if a feature needs a toolbar, it probably belongs elsewhere.
+
+<p align="center"><strong>LINUX DO:</strong> <a href="https://linux.do/">linux.do</a></p>

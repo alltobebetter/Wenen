@@ -118,3 +118,5 @@ docs/promo/             宣传截图与推广稿
 ## 参与贡献
 
 欢迎 issue 与 pull request。请保持零依赖和这份安静的气质：如果一个功能需要工具栏，它大概属于别处。
+
+<p align="center"><strong>LINUX DO:</strong> <a href="https://linux.do/">linux.do</a></p>

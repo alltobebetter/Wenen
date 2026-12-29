@@ -118,3 +118,5 @@ docs/promo/             宣傳截圖與推廣稿
 ## 參與貢獻
 
 歡迎 issue 與 pull request。請保持零依賴和這份安靜的氣質：如果一個功能需要工具列，它大概屬於別處。
+
+<p align="center"><strong>LINUX DO:</strong> <a href="https://linux.do/">linux.do</a></p>
