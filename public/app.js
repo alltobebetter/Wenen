@@ -1864,6 +1864,13 @@ function hideToolStatus() {
   }, reducedMotion ? 0 : 240);
 }
 
+/* toast 时长按文案长度定（Material 下限 4 秒、上限 10 秒，约 50ms/字）：
+   短消息 4 秒，长错误信息最长 10 秒；悬停时暂停计时 */
+function toastDurationMs(text, error) {
+  const chars = [...text].length;
+  return Math.min(10000, Math.max(error ? 6000 : 4000, 3000 + chars * 50));
+}
+
 function setToolStatusKey(key, params, { error = false } = {}) {
   toolStatusState = { key, params, error };
   clearTimeout(toolStatusHideTimer);
@@ -1871,8 +1878,7 @@ function setToolStatusKey(key, params, { error = false } = {}) {
   toolStatusEl.classList.toggle("is-error", error);
   toolStatusText.textContent = t(key, params || undefined);
   requestAnimationFrame(() => toolStatusEl.classList.add("is-visible"));
-  // 纯文本提示：普通结果约 3 秒后淡出，错误多留一会儿（悬停时暂停计时）
-  toolStatusHideTimer = setTimeout(hideToolStatus, error ? 5000 : 2800);
+  toolStatusHideTimer = setTimeout(hideToolStatus, toastDurationMs(toolStatusText.textContent, error));
 }
 
 function repaintToolStatus() {
@@ -1891,7 +1897,7 @@ toolStatusEl.addEventListener("pointerenter", () => clearTimeout(toolStatusHideT
 toolStatusEl.addEventListener("pointerleave", () => {
   if (!toolStatusState) return;
   clearTimeout(toolStatusHideTimer);
-  toolStatusHideTimer = setTimeout(hideToolStatus, 1500);
+  toolStatusHideTimer = setTimeout(hideToolStatus, toastDurationMs(toolStatusText.textContent, toolStatusState.error));
 });
 
 // 工具改写了整篇正文：重新渲染段落、同步字数与保存，光标与专注淡化回到未编辑状态
