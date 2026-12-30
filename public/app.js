@@ -1133,6 +1133,7 @@ editor.addEventListener("focus", () => {
 
 editor.addEventListener("blur", () => {
   saveCaretPos();
+  delete editor.dataset.composing;
   editor.classList.remove("is-focused");
   clearActive();
   scheduleHideCaret();
@@ -1143,6 +1144,9 @@ editor.addEventListener("blur", () => {
 // 这样打字、组字、上屏全程都是同一根光标，不会突然变成系统默认的 1px 闪烁光标。
 editor.addEventListener("compositionstart", () => {
   composing = true;
+  // 清空正文后开始拼音组字时，正文还没真正上屏，data-empty 仍是 true；
+  // 给编辑区挂上组字标记，CSS 借此先隐藏占位提示，避免和组字拼音叠在一起。
+  editor.dataset.composing = "true";
   refreshCaret(true);
 });
 
@@ -1152,6 +1156,7 @@ editor.addEventListener("compositionupdate", () => {
 
 editor.addEventListener("compositionend", () => {
   composing = false;
+  delete editor.dataset.composing;
   updateCount();
   updateActive();
   scheduleSave();

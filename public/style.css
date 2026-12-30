@@ -481,6 +481,12 @@ body.app-ready .title {
   pointer-events: none;
 }
 
+/* IME 组字（如拼音）期间正文尚未上屏，data-empty 仍为 true；
+   先隐藏占位提示，避免和组字文本重叠 */
+.editor[data-composing="true"]::before {
+  display: none;
+}
+
 /* ---------- 底部边缘淡化（代替一切底边框） ---------- */
 
 .edge-fade {
